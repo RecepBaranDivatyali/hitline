@@ -4,30 +4,26 @@
 - Oyun: **HitLine** (`com.baranimoley.hitline` · slug: `hitline`)
 - Dizin: `c:\Users\90536\Desktop\Projeler\HitLine` *(önceki ad `Hitster` → `HitLine` olarak güncellendi)*
 - Teknoloji: React 19 + Vite 6 + Paylaşılan Motor (`shared/`) + Node HTTP/SSE sunucusu (`server/`) + Capacitor yapılandırması (`capacitor.config.json`) + Render (`render.yaml`)
-- Güncel Sürüm: **v1.0.0 (kod 1)** · Durum: Geliştirme çekirdeği tamamlandı, ilk yayın/kurulum aşamasında
+- Güncel Sürüm: **v1.0.0 (kod 1)** · Durum: Web yayında, mobil mağaza kurulumu sırada
 - Müzik Kataloğu: **6 oynanabilir paket / 1.383 doğrulanmış şarkı** (`world-hits`: 646, `turkish-hits`: 252, `turkish-rap-oldschool`: 168, `turkish-rap-newschool`: 132, `rock-metal`: 112, `cinema-tv`: 73) · 13 dinamik tür filtresi · iTunes önizleme + kapak denetimi temiz
-- Web: Henüz canlı web bağlantısı (`render.yaml`) yayınlanmadı
+- Web: **Canlı** → `https://hitline-yzkp.onrender.com` (GitHub `main` → Render Blueprint otomatik yayın) · Repo: `https://github.com/RecepBaranDivatyali/hitline`
 - Mağazalar: Google Play (—) · Apple App Store (—) · Huawei AppGallery (—) · Portföy APK: Henüz yok
-- Otomasyon: `npm run android:release`, `npm run android:bump`, `.github/workflows/deploy-ios.yml`, `render.yaml` tanımlı; `.git`, `android/` ve `ios/` klasörleri henüz başlatılmadı
+- Otomasyon: GitHub + Render Web otomatik yayını aktif; `npm run android:release`, `npm run android:bump`, `.github/workflows/deploy-ios.yml` tanımlı; `android/` ve `ios/` klasörleri henüz başlatılmadı
 
 ## Aktif Görev
-AKTIF_GOREV: Git/GitHub deposu kurulumu + Render canlı Web yayını + HQ bildirimi
-SOHBET_ROLU: Yayınlayıcı
-- [x] `.gitignore` ve `render.yaml` güvenlik/konfigürasyon kontrolü
-- [ ] Git deposunu başlat ve GitHub'a push'la
-- [ ] Render üzerinde canlı Web servisini yayınla
-- [ ] Canlı URL'yi doğrula ve `hq.mjs gonder` ile Genel Müdürlük'e bildir
+AKTIF_GOREV: yok
+SOHBET_ROLU: yok
 
 ## Sohbetler Arası Devir (Kaldığımız Yerler)
 - **Geliştirici:** Çekirdek oyun (Parti / Solo / Günlük / Oda Kodu Çoklu Oyuncu), 6 paket (1.383 şarkı: World Hits, Turkish Hits, Turkish Rap Old/New School, Rock & Metal, Cinema & TV), 13 tür filtresi, cihaz + online oda ortak tekrar önleme (`discardPile` dahil, 500 şarkılık FIFO hafıza), dinamik `import()` tembel yükleme ve `EN` varsayılan + `TR` arayüz tamamlandı (`verify:catalog`, `lint`, 15/15 test, `vite build` PASS). Açık P0 hata yok.
 - **Pazarlama:** Henüz başlanmadı — EN (varsayılan) + TR mağaza vitrin metinlerini (`store-metadata.json`), ASO anahtar kelimelerini (World Hits + Turkish Hits + Turkish Rap vurgulu), ekran görüntüsü metin brief'lerini ve HQ için güncellenmiş EN/TR açıklamayı hazırlamak sırada.
-- **Yayınlayıcı:** Uygulama logosu (#4 Saul Bass kağıt-kesim tasarımı) vektör `public/icon.svg`, PNG seti (`assets/icon-1024.png`, `public/icon-512.png`, `public/icon-192.png`, `public/apple-touch-icon.png`) ve Genel Müdürlük portföyüne (`hq.mjs gonder --logo`) işlendi. Sırada Git/GitHub deposunu başlatmak (`git init`), Render'da canlı Web yayını açmak, Capacitor `android/` + `ios/` platformlarını ve imzalı `keystore.properties` / iOS GitHub Secrets kurulumunu yapıp ilk release `.aab`/`.apk` derlemek var.
+- **Yayınlayıcı:** Uygulama logosu (#4 Saul Bass), Git/GitHub deposu (`RecepBaranDivatyali/hitline`) ve Render canlı Web yayını (`https://hitline-yzkp.onrender.com`, otomatik deploy + `/api/ping` 200 OK) tamamlanıp `hq.mjs gonder` ile Genel Müdürlük'e bildirildi. Sırada Capacitor `android/` + `ios/` platformlarını ve imzalı `keystore.properties` / iOS GitHub Secrets kurulumunu yapıp ilk release `.aab`/`.apk` derlemek ve ekran görüntüleri + APK'yı HQ'ya göndermek var.
 
 ## Bilinen Sorunlar
-- Klasörde henüz Git deposu (`.git`) ile `android/` ve `ios/` klasörleri başlatılmamış.
-- Web canlı adresi, mağaza kayıtları ve imzalı release APK/AAB henüz oluşturulmadı.
+- `android/` ve `ios/` Capacitor klasörleri, mağaza kayıtları ve imzalı release APK/AAB henüz oluşturulmadı.
 
 ## Son Değişiklikler
+- 2026-12-09: **[Yayınlayıcı]** Git/GitHub deposu (`https://github.com/RecepBaranDivatyali/hitline`) açıldı, `render.yaml` `npm ci --include=dev` düzeltmesiyle Render'da canlı Web yayını (`https://hitline-yzkp.onrender.com` — `/api/ping` 1.383 şarkı, 200 OK) devreye alındı ve Genel Müdürlük portföyüne (`hq.mjs gonder --web --durum`) bildirildi.
 - 2026-12-09: **[Yayınlayıcı]** HitLine için seçilen **#4 Saul Bass Kağıt Kesimi** logosu temiz vektör `public/icon.svg` + `assets/icon-1024.png`, `public/icon-512.png`, `public/icon-192.png`, `public/apple-touch-icon.png` setine dönüştürüldü; `index.html`, `public/manifest.json` ve Genel Müdürlük portföyü (`hq.mjs gonder --slug hitline --logo`) güncellendi (`vite build` PASS).
 - 2026-12-09: **Rock & Metal Efsaneleri** (112 şarkı) ve **Film & Dizi Müzikleri** (73 şarkı) paketleri iTunes'dan canlı doğrulamayla eklendi (toplam **6 paket / 1.383 şarkı**); tür filtreleri 6'dan **13 türe** genişletildi (`Indie & Alternatif`, `Metal & Punk`, `Funk & Disco`, `Jazz/Reggae/Country`, `Latin/K-Pop`, `Film & Dizi`, `Anadolu Rock` eklendi); tekrar önleme `discardPile` (yanlış/pas geçilen şarkılar) ve **Online Oda ↔ cihaz `localStorage`** senkronizasyonuyla güçlendirildi (`verify:catalog`, `lint`, 15/15 test, `vite build` PASS).
 - 2026-12-07: 4 müzik kataloğu `src/shared_catalog_proxy.js` üzerinden dinamik `import()` ile tembel yüklemeye çevrildi (ana paket ~794 kB küçülerek 413 kB'a düştü; her paket ayrı Vite chunk'ı oldu) ve `PackFilterControls` / `HomeScreen` paket kartlarındaki yıl aralığı satır kırması `white-space: nowrap` ile düzeltildi (`lint`, 14/14 test, `vite build` PASS).
