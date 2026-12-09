@@ -1,0 +1,165 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHitLineServer } from '../server/index.js';
+
+function makeSong(idx, year) {
+  return {
+    id: `song-${idx}`,
+    title: `Track ${idx}`,
+    artist: `Artist ${idx}`,
+    year,
+    decade: `${Math.floor(year / 10) * 10}s`,
+    genre: 'Pop',
+    aliases: [],
+    itunesId: 10000 + idx,
+    previewUrl: `https://example.com/${idx}.m4a`,
+    artworkUrl: `https://example.com/${idx}.jpg`,
+    appleMusicUrl: `https://music.apple.com/${idx}`,
+    spotifySearchUrl: `https://open.spotify.com/search/${idx}`,
+  };
+}
+
+const TEST_CATALOG = Array.from({ length: 30 }, (_, i) => makeSong(i + 1, 1960 + i * 2));
+
+async function reqJson(baseUrl, path, method = 'GET', body = null) {
+  const res = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json();
+  return { status: res.status, data };
+}
+
+test('multiplayer room lifecycle, SSE anti-cheat, and turn resolution', async () => {
+  const { server } = createHitLineServer({ catalogOverride: TEST_CATALOG });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address();
+  const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+  const abortCtrl = new AbortController();
+
+  try {
+    const ping = await reqJson(baseUrl, '/api/ping');
+    assert.equal(ping.status, 200);
+    assert.equal(ping.data.ok, true);
+    assert.equal(ping.data.songs, 30);
+
+    // Create room
+    const created = await reqJson(baseUrl, '/api/rooms', 'POST', { name: 'HostA', color: '#fbbf24' });
+    assert.equal(created.status, 201);
+    const { code, playerId: hostId, token: hostToken } = created.data;
+    assert.equal(code.length, 4);
+
+    // Join player 2
+    const joined = await reqJson(baseUrl, `/api/rooms/${code}/join`, 'POST', {
+      name: 'GuestB',
+      color: '#ec4899',
+    });
+    assert.equal(joined.status, 200);
+    const { playerId: guestId, token: guestToken } = joined.data;
+
+    // Update settings
+    const updated = await reqJson(baseUrl, `/api/rooms/${code}/settings`, 'POST', {
+      playerId: hostId,
+      token: hostToken,
+      settings: { targetCards: 7, ruleset: 'classic', challengeSeconds: 0, audioMode: 'host-only' },
+    });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.data.state.settings.targetCards, 7);
+
+    // Start match
+    const started = await reqJson(baseUrl, `/api/rooms/${code}/start`, 'POST', {
+      playerId: hostId,
+      token: hostToken,
+    });
+    assert.equal(started.status, 200);
+    assert.equal(started.data.state.status, 'playing');
+
+    // Connect SSE as guest & read initial state event
+    const sseRes = await fetch(
+      `${baseUrl}/api/rooms/${code}/events?playerId=${guestId}&token=${guestToken}`,
+      { signal: abortCtrl.signal }
+    );
+    assert.equal(sseRes.status, 200);
+    const reader = sseRes.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    while (!buffer.includes('\n\n')) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+    }
+    const dataLine = buffer.split('\n').find((l) => l.startsWith('data: '));
+    assert.ok(dataLine, 'SSE must push initial state event');
+    const sseState = JSON.parse(dataLine.slice(6));
+    assert.equal(sseState.game.phase, 'listening');
+    assert.equal(sseState.game.currentCard.hidden, true);
+    assert.equal(sseState.game.currentCard.title, undefined);
+    assert.equal(sseState.game.currentCard.year, undefined);
+
+    // Host places card -> enters challenging phase
+    const placed = await reqJson(baseUrl, `/api/rooms/${code}/action`, 'POST', {
+      playerId: hostId,
+      token: hostToken,
+      type: 'place',
+      slotIndex: 0,
+    });
+    assert.equal(placed.status, 200);
+    assert.equal(placed.data.state.game.phase, 'challenging');
+
+    // Guest passes -> auto-reveals
+    const passed = await reqJson(baseUrl, `/api/rooms/${code}/action`, 'POST', {
+      playerId: guestId,
+      token: guestToken,
+      type: 'pass-challenge',
+    });
+    assert.equal(passed.status, 200);
+    assert.equal(passed.data.state.game.phase, 'revealed');
+    assert.ok(passed.data.state.game.currentCard.year);
+
+    // Host advances to next turn
+    const next = await reqJson(baseUrl, `/api/rooms/${code}/action`, 'POST', {
+      playerId: hostId,
+      token: hostToken,
+      type: 'next-turn',
+    });
+    assert.equal(next.status, 200);
+    assert.equal(next.data.state.game.phase, 'listening');
+    assert.equal(next.data.state.game.turnNumber, 2);
+
+    // Reconnect with same playerId + token
+    const reconn = await reqJson(baseUrl, `/api/rooms/${code}/join`, 'POST', {
+      playerId: guestId,
+      token: guestToken,
+    });
+    assert.equal(reconn.status, 200);
+    assert.equal(reconn.data.playerId, guestId);
+
+    // Malformed percent-encoding returns 400 rather than crashing
+    const badUri = await fetch(`${baseUrl}/%E0%A4%A`);
+    assert.equal(badUri.status, 400);
+
+    // Creating a fresh room and passing device recentSongIds avoids repeating those songs
+    const room2 = await reqJson(baseUrl, '/api/rooms', 'POST', { name: 'Host2' });
+    const join2 = await reqJson(baseUrl, `/api/rooms/${room2.data.code}/join`, 'POST', { name: 'Guest2' });
+    const blockedIds = TEST_CATALOG.slice(0, 8).map((s) => s.id);
+    const start2 = await reqJson(baseUrl, `/api/rooms/${room2.data.code}/start`, 'POST', {
+      playerId: room2.data.playerId,
+      token: room2.data.token,
+      recentSongIds: blockedIds,
+    });
+    assert.equal(start2.status, 200);
+    const dealtInRoom2 = [
+      ...start2.data.state.game.players.flatMap((p) => p.timeline.map((c) => c.id)),
+      start2.data.state.game.currentCard?.id,
+    ].filter(Boolean);
+    for (const id of dealtInRoom2) {
+      assert.ok(!blockedIds.includes(id), `Expected fresh song in new room, got recent ${id}`);
+    }
+    assert.ok(join2.data.playerId);
+  } finally {
+    abortCtrl.abort();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

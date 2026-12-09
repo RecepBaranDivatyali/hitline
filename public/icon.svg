@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="HitLine">
+  <!-- Saul Bass Cut-Paper Background -->
+  <rect width="512" height="512" fill="#E63946" />
+
+  <!-- Horizontal Timeline Bar (hand-cut paper feel) -->
+  <path
+    d="M34 307 L478 305 L477 325 L35 327 Z"
+    fill="#141414"
+  />
+
+  <!-- Left Song Card (slightly angled left) -->
+  <g>
+    <path
+      d="M46 196 L169 185 L181 352 L57 363 Z"
+      fill="#141414"
+    />
+    <path
+      d="M70 331 L163 323 L165 337 L72 345 Z"
+      fill="#FAF3E0"
+    />
+  </g>
+
+  <!-- Right Song Card (slightly angled right) -->
+  <g>
+    <path
+      d="M343 186 L466 197 L454 363 L331 352 Z"
+      fill="#141414"
+    />
+    <path
+      d="M349 323 L442 331 L440 345 L347 337 Z"
+      fill="#FAF3E0"
+    />
+  </g>
+
+  <!-- Center Raised Song Card (warm cream) -->
+  <g>
+    <path
+      d="M189 144 L324 146 L322 334 L188 332 Z"
+      fill="#FAF3E0"
+    />
+    <!-- Vinyl Disc -->
+    <circle cx="256" cy="238" r="55" fill="#141414" />
+    <!-- Mustard Gold Center Label -->
+    <circle cx="256" cy="238" r="21" fill="#F4A261" />
+    <!-- Center Spindle Hole -->
+    <circle cx="256" cy="238" r="6" fill="#141414" />
+  </g>
+</svg>

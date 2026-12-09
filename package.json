@@ -1,0 +1,42 @@
+{
+  "name": "hitline",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "HitLine — Digital music timeline party game with World Hits (Web, Android, iOS).",
+  "scripts": {
+    "dev": "vite",
+    "server": "node server/index.js",
+    "start": "node server/index.js",
+    "build": "vite build",
+    "preview": "vite preview",
+    "hydrate": "node scripts/hydrate-catalog.mjs --pack world-hits",
+    "hydrate:tr": "node scripts/hydrate-catalog.mjs --pack turkish-hits",
+    "hydrate:rap-old": "node scripts/hydrate-catalog.mjs --pack turkish-rap-oldschool",
+    "hydrate:rap-new": "node scripts/hydrate-catalog.mjs --pack turkish-rap-newschool",
+    "hydrate:rock": "node scripts/hydrate-catalog.mjs --pack rock-metal",
+    "hydrate:cinema": "node scripts/hydrate-catalog.mjs --pack cinema-tv",
+    "verify:catalog": "node scripts/verify-catalog.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "lint": "eslint src shared server",
+    "android:release": "node scripts/build-android.mjs",
+    "android:bump": "node scripts/build-android.mjs --bump"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "canvas-confetti": "^1.9.4",
+    "lucide-react": "^0.511.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.27.0",
+    "@vitejs/plugin-react": "^4.4.1",
+    "eslint": "^9.27.0",
+    "globals": "^16.0.0",
+    "vite": "^6.3.5"
+  }
+}
