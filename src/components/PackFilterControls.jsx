@@ -100,7 +100,10 @@ export function PackFilterControls({
                 <div className="seg-desc mono">
                   <span style={{ whiteSpace: 'nowrap' }}>{pack.years}</span>
                   {count > 0 ? (
-                    <span style={{ whiteSpace: 'nowrap' }}>{` • ${t('packModalTracks', { count })}`}</span>
+                    <span className="seg-desc-sep" aria-hidden="true">•</span>
+                  ) : null}
+                  {count > 0 ? (
+                    <span style={{ whiteSpace: 'nowrap' }}>{t('packModalTracks', { count })}</span>
                   ) : ''}
                 </div>
               </button>

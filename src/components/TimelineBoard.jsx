@@ -259,7 +259,7 @@ export function TimelineBoard({
           type="button"
           className="timeline-nav-btn left"
           onClick={() => panBy(-280)}
-          aria-label="Scroll left"
+          aria-label={lang === 'tr' ? 'Sola kaydır' : 'Scroll left'}
         >
           <ChevronLeft size={16} />
         </button>
@@ -269,7 +269,7 @@ export function TimelineBoard({
           type="button"
           className="timeline-nav-btn right"
           onClick={() => panBy(280)}
-          aria-label="Scroll right"
+          aria-label={lang === 'tr' ? 'Sağa kaydır' : 'Scroll right'}
         >
           <ChevronRight size={16} />
         </button>

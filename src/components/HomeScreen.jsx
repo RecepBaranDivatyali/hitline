@@ -278,51 +278,59 @@ export function HomeScreen({ catalogs = {}, catalog = [], soloStats, onSelectMod
               </button>
             </div>
 
-            <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>
-              {t('packBreakdownDecades')}
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
-              {decadeStats.map((d) => (
-                <div key={d.decade} className="decade-bar-row">
-                  <span className="mono decade-bar-label" style={{ color: d.color }}>
-                    {formatDecade(d.decade, lang)}
-                  </span>
-                  <div className="decade-bar-track">
-                    <div
-                      className="decade-bar-fill"
-                      style={{ width: `${d.pct}%`, background: d.color }}
-                    />
-                  </div>
-                  <span className="mono decade-bar-count">
-                    {d.count === 1 ? t('packModalTrackOne') : t('packModalTracks', { count: d.count })}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            {genreStats.length > 0 && (
+            {inspectedList.length === 0 ? (
+              <div style={{ padding: '18px 0', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+                {lang === 'tr' ? 'Katalog yükleniyor…' : 'Loading catalog…'}
+              </div>
+            ) : (
               <>
                 <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>
-                  {t('packBreakdownGenres')}
+                  {t('packBreakdownDecades')}
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {genreStats.map((g) => (
-                    <div key={g.id} className="decade-bar-row">
-                      <span className="decade-bar-label" style={{ fontWeight: 600, fontSize: '0.82rem', color: g.color }}>
-                        {t(`genre_${g.id}`)}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
+                  {decadeStats.map((d) => (
+                    <div key={d.decade} className="decade-bar-row">
+                      <span className="mono decade-bar-label" style={{ color: d.color }}>
+                        {formatDecade(d.decade, lang)}
                       </span>
                       <div className="decade-bar-track">
                         <div
                           className="decade-bar-fill"
-                          style={{ width: `${g.pct}%`, background: g.color }}
+                          style={{ width: `${d.pct}%`, background: d.color }}
                         />
                       </div>
                       <span className="mono decade-bar-count">
-                        {g.count === 1 ? t('packModalTrackOne') : t('packModalTracks', { count: g.count })}
+                        {d.count === 1 ? t('packModalTrackOne') : t('packModalTracks', { count: d.count })}
                       </span>
                     </div>
                   ))}
                 </div>
+
+                {genreStats.length > 0 && (
+                  <>
+                    <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>
+                      {t('packBreakdownGenres')}
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {genreStats.map((g) => (
+                        <div key={g.id} className="decade-bar-row">
+                          <span className="decade-bar-label" style={{ fontWeight: 600, fontSize: '0.82rem', color: g.color }}>
+                            {t(`genre_${g.id}`)}
+                          </span>
+                          <div className="decade-bar-track">
+                            <div
+                              className="decade-bar-fill"
+                              style={{ width: `${g.pct}%`, background: g.color }}
+                            />
+                          </div>
+                          <span className="mono decade-bar-count">
+                            {g.count === 1 ? t('packModalTrackOne') : t('packModalTracks', { count: g.count })}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
               </>
             )}
 
