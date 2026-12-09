@@ -16,6 +16,8 @@
     "hydrate:rap-new": "node scripts/hydrate-catalog.mjs --pack turkish-rap-newschool",
     "hydrate:rock": "node scripts/hydrate-catalog.mjs --pack rock-metal",
     "hydrate:cinema": "node scripts/hydrate-catalog.mjs --pack cinema-tv",
+    "hydrate:electronic": "node scripts/hydrate-catalog.mjs --pack electronic-club",
+    "hydrate:arabesk": "node scripts/hydrate-catalog.mjs --pack turkish-arabesk",
     "verify:catalog": "node scripts/verify-catalog.mjs",
     "test": "node --test tests/*.test.mjs",
     "lint": "eslint src shared server",

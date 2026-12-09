@@ -7,6 +7,8 @@ import { TURKISH_RAP_OLDSCHOOL_SEED } from './turkish-rap-oldschool-seed.mjs';
 import { TURKISH_RAP_NEWSCHOOL_SEED } from './turkish-rap-newschool-seed.mjs';
 import { ROCK_METAL_SEED } from './rock-metal-seed.mjs';
 import { CINEMA_TV_SEED } from './cinema-tv-seed.mjs';
+import { ELECTRONIC_CLUB_SEED } from './electronic-club-seed.mjs';
+import { TURKISH_ARABESK_SEED } from './turkish-arabesk-seed.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -73,6 +75,20 @@ const PACK_CONFIGS = {
     country: 'US',
     minTarget: 55,
     meetsTarget: (list) => list.length >= 55,
+  },
+  'electronic-club': {
+    seeds: ELECTRONIC_CLUB_SEED,
+    outPath: path.join(root, 'shared', 'catalog', 'electronic-club.json'),
+    country: 'US',
+    minTarget: 75,
+    meetsTarget: (list) => list.length >= 75,
+  },
+  'turkish-arabesk': {
+    seeds: TURKISH_ARABESK_SEED,
+    outPath: path.join(root, 'shared', 'catalog', 'turkish-arabesk.json'),
+    country: 'TR',
+    minTarget: 70,
+    meetsTarget: (list) => list.length >= 70,
   },
 };
 

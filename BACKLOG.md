@@ -14,4 +14,3 @@ Biten maddeyi `[x]` yapıp `STATE.md` → Son Değişiklikler'e taşı, sonra bu
 
 ## P2
 - [ ] `[Geliştirme]` Capacitor native Android/iOS ses çalma, geri tuşu ve güvenli alan (`safe-area`) davranışını gerçek cihaz/emülatörde test edip cilala.
-- [ ] `[Geliştirme]` İsteğe bağlı yeni paketler ekle (ör. `Electronic & Club`, `Türkçe Arabesk & Yeşilçam`).

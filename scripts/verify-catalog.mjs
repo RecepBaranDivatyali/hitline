@@ -43,6 +43,18 @@ const PACK_SPECS = [
     minSongs: 60,
     requiredDecades: ['1960s', '1970s', '1980s', '1990s', '2000s', '2010s', '2020s'],
   },
+  {
+    id: 'electronic-club',
+    file: 'electronic-club.json',
+    minSongs: 75,
+    requiredDecades: ['1970s', '1980s', '1990s', '2000s', '2010s', '2020s'],
+  },
+  {
+    id: 'turkish-arabesk',
+    file: 'turkish-arabesk.json',
+    minSongs: 65,
+    requiredDecades: ['1970s', '1980s', '1990s', '2000s'],
+  },
 ];
 
 const errors = [];

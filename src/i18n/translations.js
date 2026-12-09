@@ -30,7 +30,7 @@ export const TRANSLATIONS = {
     dailyLiveBadge: 'Daily #{num}',
     dailyCompletedBadge: 'Done Today: {score} pts',
     packsHeading: 'Music Packs',
-    packsSub: 'Choose from World Hits, Turkish Hits, Turkish Rap, Rock & Metal, or Cinema & TV.',
+    packsSub: 'Choose from 8 curated packs: World Hits, Turkish Hits, Rap, Rock & Metal, Cinema & TV, Electronic & Club, or Arabesk & Nostalgia.',
     packAvailable: 'Ready • {count} tracks',
     packComingSoon: 'Coming Soon',
 
@@ -305,7 +305,7 @@ export const TRANSLATIONS = {
     dailyLiveBadge: 'Günlük #{num}',
     dailyCompletedBadge: 'Bugün: {score} puan',
     packsHeading: 'Müzik Paketleri',
-    packsSub: 'Dünya Hitleri, Türkçe Hit\'ler, Türkçe Rap, Rock & Metal veya Film & Dizi paketleriyle oyna.',
+    packsSub: '8 özel paketle oyna: Dünya Hitleri, Türkçe Hit\'ler, Rap, Rock & Metal, Film & Dizi, Elektronik & Kulüp veya Arabesk & Yeşilçam.',
     packAvailable: 'Hazır • {count} şarkı',
     packComingSoon: 'Yakında',
 

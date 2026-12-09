@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, BarChart3, Clapperboard, Disc3, Flame, Globe2, Mic2, Music2, Sparkles, Trophy, Users, Wifi, X, Zap } from 'lucide-react';
+import { ArrowRight, BarChart3, Clapperboard, Disc3, Flame, Globe2, Headphones, Heart, Mic2, Music2, Sparkles, Trophy, Users, Wifi, X, Zap } from 'lucide-react';
 import { GENRE_FILTERS, PACKS, getDailyChallengeKey, getDailyChallengeNumber, getSongGenreBucket } from '../../shared/engine.js';
 import { formatDecade, useI18n } from '../i18n/index.jsx';
 
@@ -43,6 +43,10 @@ function getPackIcon(packId) {
       return Zap;
     case 'cinema-tv':
       return Clapperboard;
+    case 'electronic-club':
+      return Headphones;
+    case 'turkish-arabesk':
+      return Heart;
     default:
       return Globe2;
   }
@@ -144,7 +148,10 @@ export function HomeScreen({ catalogs = {}, catalog = [], soloStats, onSelectMod
             <div className="vinyl-ripple r2" aria-hidden="true" />
             <div className="hero-vinyl-disc">
               <div className="vinyl-sheen" />
-              <div className="hero-vinyl-label">1954–2025</div>
+              <div className="hero-vinyl-label">
+                <span className="hero-vinyl-brand">HITLINE</span>
+                <span className="hero-vinyl-years">1954–2025</span>
+              </div>
             </div>
             <div className="tonearm engaged hero-tonearm" aria-hidden="true">
               <div className="tonearm-pivot" />
@@ -230,7 +237,7 @@ export function HomeScreen({ catalogs = {}, catalog = [], soloStats, onSelectMod
                       {lang === 'tr' ? pack.nameTr : pack.nameEn}
                     </strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                  <div className="pack-card-meta">
                     <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
                       {pack.years}
                     </span>
@@ -277,7 +284,7 @@ export function HomeScreen({ catalogs = {}, catalog = [], soloStats, onSelectMod
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
               {decadeStats.map((d) => (
                 <div key={d.decade} className="decade-bar-row">
-                  <span className="mono" style={{ width: 136, fontWeight: 700, fontSize: '0.84rem', color: d.color }}>
+                  <span className="mono decade-bar-label" style={{ color: d.color }}>
                     {formatDecade(d.decade, lang)}
                   </span>
                   <div className="decade-bar-track">
@@ -286,7 +293,7 @@ export function HomeScreen({ catalogs = {}, catalog = [], soloStats, onSelectMod
                       style={{ width: `${d.pct}%`, background: d.color }}
                     />
                   </div>
-                  <span className="mono" style={{ width: 76, textAlign: 'right', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                  <span className="mono decade-bar-count">
                     {d.count === 1 ? t('packModalTrackOne') : t('packModalTracks', { count: d.count })}
                   </span>
                 </div>
@@ -301,7 +308,7 @@ export function HomeScreen({ catalogs = {}, catalog = [], soloStats, onSelectMod
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {genreStats.map((g) => (
                     <div key={g.id} className="decade-bar-row">
-                      <span style={{ width: 136, fontWeight: 600, fontSize: '0.82rem', color: g.color, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <span className="decade-bar-label" style={{ fontWeight: 600, fontSize: '0.82rem', color: g.color }}>
                         {t(`genre_${g.id}`)}
                       </span>
                       <div className="decade-bar-track">
@@ -310,7 +317,7 @@ export function HomeScreen({ catalogs = {}, catalog = [], soloStats, onSelectMod
                           style={{ width: `${g.pct}%`, background: g.color }}
                         />
                       </div>
-                      <span className="mono" style={{ width: 76, textAlign: 'right', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                      <span className="mono decade-bar-count">
                         {g.count === 1 ? t('packModalTrackOne') : t('packModalTracks', { count: g.count })}
                       </span>
                     </div>

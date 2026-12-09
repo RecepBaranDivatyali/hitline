@@ -5,6 +5,8 @@ const PACK_LOADERS = {
   'turkish-rap-newschool': () => import('../shared/catalog/turkish-rap-newschool.json'),
   'rock-metal': () => import('../shared/catalog/rock-metal.json'),
   'cinema-tv': () => import('../shared/catalog/cinema-tv.json'),
+  'electronic-club': () => import('../shared/catalog/electronic-club.json'),
+  'turkish-arabesk': () => import('../shared/catalog/turkish-arabesk.json'),
 };
 
 const catalogCache = {};

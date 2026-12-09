@@ -63,6 +63,26 @@ export const PACKS = [
     supportsGenres: false,
     accent: '#eab308',
   },
+  {
+    id: 'electronic-club',
+    nameEn: 'Electronic, Disco & Club',
+    nameTr: 'Elektronik, Disco & Kulüp',
+    years: '1976–2023',
+    trackCount: 92,
+    available: true,
+    supportsGenres: true,
+    accent: '#06b6d4',
+  },
+  {
+    id: 'turkish-arabesk',
+    nameEn: 'Turkish Arabesk & Nostalgia',
+    nameTr: 'Arabesk, Türkü & Yeşilçam',
+    years: '1969–2014',
+    trackCount: 75,
+    available: true,
+    supportsGenres: false,
+    accent: '#f43f5e',
+  },
 ];
 
 export const ERA_FILTERS = [
