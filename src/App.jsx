@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { getCachedPackCatalog, loadPackCatalog } from './shared_catalog_proxy.js';
 import {
   advanceTurn,
@@ -23,6 +23,12 @@ import {
   updateRoomSettings,
 } from './lib/api.js';
 import { sfx } from './lib/sfx.js';
+import {
+  exitOrMinimizeApp,
+  isNativePlatform,
+  onAppStateChange,
+  onNativeBackButton,
+} from './lib/native.js';
 import { loadRecentSongIds, loadSoloStats, recordPlayedSongIds, recordSoloCompletion } from './lib/storage.js';
 import { TopBar } from './components/TopBar.jsx';
 import { RulesModal } from './components/RulesModal.jsx';
@@ -202,7 +208,7 @@ function HitLineApp() {
     setScreen('home');
   }, []);
 
-  const requestLeaveToHome = () => {
+  const requestLeaveToHome = useCallback(() => {
     const activeLocal = localGame && localGame.phase !== 'finished' && screen === 'local-play';
     const activeOnline = roomView?.game && roomView.game.phase !== 'finished' && screen === 'online-lobby';
     if (activeLocal || activeOnline) {
@@ -210,7 +216,84 @@ function HitLineApp() {
       return;
     }
     performLeaveToHome();
-  };
+  }, [localGame, roomView, screen, performLeaveToHome]);
+
+  // Keep latest back-button handler in a ref so native/popstate listeners stay stable
+  const backActionRef = useRef(null);
+  useEffect(() => {
+    backActionRef.current = () => {
+      if (leaveConfirmOpen) {
+        setLeaveConfirmOpen(false);
+        return;
+      }
+      if (rulesOpen) {
+        setRulesOpen(false);
+        return;
+      }
+      if (screen !== 'home') {
+        requestLeaveToHome();
+        return;
+      }
+      if (isNativePlatform()) {
+        exitOrMinimizeApp();
+      }
+    };
+  }, [leaveConfirmOpen, rulesOpen, screen, requestLeaveToHome]);
+
+  // Native Android hardware/gesture back button + Web Audio foreground/background lifecycle
+  useEffect(() => {
+    const unsubBack = onNativeBackButton(() => {
+      backActionRef.current?.();
+    });
+    const unsubLifecycle = onAppStateChange(({ isActive }) => {
+      if (isActive) {
+        sfx.resume();
+      } else {
+        sfx.suspend();
+      }
+    });
+    return () => {
+      unsubBack();
+      unsubLifecycle();
+    };
+  }, []);
+
+  // Mobile web browser back button support (prevents accidental tab exit during setup/match)
+  const pushedHistoryGuardRef = useRef(false);
+  useEffect(() => {
+    if (isNativePlatform() || typeof window === 'undefined') return undefined;
+    if (screen !== 'home' && !pushedHistoryGuardRef.current) {
+      try {
+        window.history.pushState({ hitlineScreen: screen }, '');
+        pushedHistoryGuardRef.current = true;
+      } catch {
+        // ignore
+      }
+    } else if (screen === 'home') {
+      pushedHistoryGuardRef.current = false;
+    }
+
+    const onPopState = () => {
+      pushedHistoryGuardRef.current = false;
+      if (screen !== 'home' || rulesOpen || leaveConfirmOpen) {
+        backActionRef.current?.();
+        if (
+          (localGame && localGame.phase !== 'finished' && screen === 'local-play') ||
+          (roomView?.game && roomView.game.phase !== 'finished' && screen === 'online-lobby')
+        ) {
+          try {
+            window.history.pushState({ hitlineScreen: screen }, '');
+            pushedHistoryGuardRef.current = true;
+          } catch {
+            // ignore
+          }
+        }
+      }
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [screen, rulesOpen, leaveConfirmOpen, localGame, roomView]);
 
   const startLocalParty = async (cfg) => {
     const packId = cfg.packId || 'world-hits';

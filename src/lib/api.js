@@ -1,3 +1,5 @@
+import { DEFAULT_PRODUCTION_SERVER_URL, isNativePlatform } from './native.js';
+
 export function getServerUrl() {
   try {
     const custom = localStorage.getItem('hitline_server_url');
@@ -10,6 +12,9 @@ export function getServerUrl() {
   }
   if (import.meta.env?.VITE_SERVER_URL) {
     return String(import.meta.env.VITE_SERVER_URL).replace(/\/+$/, '');
+  }
+  if (isNativePlatform()) {
+    return DEFAULT_PRODUCTION_SERVER_URL;
   }
   if (typeof window !== 'undefined' && /^https?:/.test(window.location.protocol)) {
     return window.location.origin;

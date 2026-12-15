@@ -13,4 +13,4 @@ Biten maddeyi `[x]` yapıp `STATE.md` → Son Değişiklikler'e taşı, sonra bu
 - [ ] `[Yayınlama]` Mağaza ekran görüntüleri ve imzalı APK'yı `hq.mjs gonder --slug hitline ...` ile Genel Müdürlük'e gönder (yeni mağaza paketiyse ilk mağaza kurulum adımlarını kullanıcıya tık-tık tarif et).
 
 ## P2
-- [ ] `[Geliştirme]` Capacitor native Android/iOS ses çalma, geri tuşu ve güvenli alan (`safe-area`) davranışını gerçek cihaz/emülatörde test edip cilala.
+- [ ] `[Geliştirme]` Yayınlayıcı `android/` + `ios/` derlemesini oluşturduktan sonra gerçek cihaz/emülatörde native ses, geri tuşu ve güvenli alan (`safe-area`) son doğrulamasını yap (kod tarafı tamamlandı).

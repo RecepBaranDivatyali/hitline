@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { lookupItunesPreview } from '../lib/api.js';
+import { onAppStateChange } from '../lib/native.js';
 
 const VOLUME_KEY = 'hitline_music_vol';
 
@@ -75,6 +76,8 @@ export function useAudioPlayer({ previewUrl, itunesId, enabled = true, autoPlay 
     const audio = new Audio();
     audio.preload = 'auto';
     audio.crossOrigin = 'anonymous';
+    audio.setAttribute('playsinline', '');
+    audio.setAttribute('webkit-playsinline', '');
     audio.volume = loadInitialVolume();
     audioRef.current = audio;
 
@@ -104,7 +107,21 @@ export function useAudioPlayer({ previewUrl, itunesId, enabled = true, autoPlay 
     audio.addEventListener('loadedmetadata', onLoadedMeta);
     audio.addEventListener('canplay', onCanPlay);
 
+    const stopAppState = onAppStateChange(({ isActive }) => {
+      if (!isActive) {
+        if (!audio.paused) {
+          audio.pause();
+        }
+        if (audioCtxRef.current && audioCtxRef.current.state === 'running') {
+          audioCtxRef.current.suspend().catch(() => {});
+        }
+      } else if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
+        audioCtxRef.current.resume().catch(() => {});
+      }
+    });
+
     return () => {
+      stopAppState();
       audio.pause();
       audio.src = '';
       audio.removeEventListener('play', onPlay);

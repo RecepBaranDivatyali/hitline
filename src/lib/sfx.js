@@ -32,6 +32,18 @@ class SoundFX {
     }
   }
 
+  suspend() {
+    if (this.ctx && this.ctx.state === 'running') {
+      this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  resume() {
+    if (!this.muted && this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
   tone(freq, dur = 0.1, type = 'sine', vol = 0.12, delay = 0, endFreq = null) {
     const ctx = this.ensureCtx();
     if (!ctx) return;
