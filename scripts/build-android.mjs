@@ -40,7 +40,16 @@ if (bump) {
 }
 
 const env = { ...process.env };
-if (!env.JAVA_HOME && fs.existsSync('C:\\Program Files\\Eclipse Adoptium\\jdk-17.0.21.9-hotspot')) {
+const jdk21Candidates = [
+  process.env.USERPROFILE && path.join(process.env.USERPROFILE, '.jdks', 'jbr-21.0.11'),
+  'C:\\Program Files\\Eclipse Adoptium\\jdk-21',
+  'C:\\Program Files\\Java\\jdk-21',
+].filter(Boolean);
+const foundJdk21 = jdk21Candidates.find((p) => fs.existsSync(path.join(p, 'bin', 'java.exe')));
+if (foundJdk21) {
+  env.JAVA_HOME = foundJdk21;
+  env.PATH = `${path.join(foundJdk21, 'bin')}${path.delimiter}${env.PATH || ''}`;
+} else if (!env.JAVA_HOME && fs.existsSync('C:\\Program Files\\Eclipse Adoptium\\jdk-17.0.21.9-hotspot')) {
   env.JAVA_HOME = 'C:\\Program Files\\Eclipse Adoptium\\jdk-17.0.21.9-hotspot';
 }
 if (!env.ANDROID_HOME && process.env.LOCALAPPDATA) {

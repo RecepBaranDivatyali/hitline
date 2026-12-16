@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { ArrowLeft, Check, Copy, LogOut, Play, UserX, Volume2, Wifi } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
-import { pingServer } from '../lib/api.js';
+import { wakeServer } from '../lib/api.js';
 import { copyText } from '../lib/clipboard.js';
 import { PLAYER_COLORS } from '../lib/storage.js';
 import { PackFilterControls } from './PackFilterControls.jsx';
@@ -39,7 +39,7 @@ export function OnlineLobbyScreen({
       if (active) setServerStatus((prev) => (prev === 'checking' ? 'waking' : prev));
     }, 3000);
 
-    pingServer()
+    wakeServer({ maxWaitMs: 90000 })
       .then((res) => {
         if (!active) return;
         setSongCount(res.songs || 0);

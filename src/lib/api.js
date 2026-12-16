@@ -44,6 +44,35 @@ export function pingServer() {
   return apiFetch('/api/ping');
 }
 
+/**
+ * Wakes a sleeping (free-tier) server: retries ping with a per-attempt timeout
+ * until it answers or maxWaitMs passes. Resolves with ping data, rejects on give-up.
+ */
+export async function wakeServer({ maxWaitMs = 90000, attemptTimeoutMs = 8000, retryDelayMs = 3000, signal } = {}) {
+  const started = Date.now();
+  let lastError = null;
+  while (Date.now() - started < maxWaitMs) {
+    if (signal?.aborted) throw new Error('ABORTED');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), attemptTimeoutMs);
+    try {
+      const res = await apiFetch('/api/ping', { signal: controller.signal });
+      clearTimeout(timer);
+      return res;
+    } catch (err) {
+      clearTimeout(timer);
+      lastError = err;
+      await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+    }
+  }
+  throw lastError || new Error('SERVER_UNREACHABLE');
+}
+
+/** Fire-and-forget warm-up on app start so the server is awake before the lobby opens. */
+export function warmUpServer() {
+  wakeServer({ maxWaitMs: 90000 }).catch(() => {});
+}
+
 export function createRoom({ name, avatar, color }) {
   return apiFetch('/api/rooms', {
     method: 'POST',
