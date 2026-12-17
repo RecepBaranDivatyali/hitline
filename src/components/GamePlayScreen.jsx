@@ -1017,20 +1017,41 @@ export function GamePlayScreen({
           </>
         )}
 
-        {/* PRE-REVEAL SUSPENSE ODOMETER */}
+        {/* PRE-REVEAL SUSPENSE ODOMETER (replaces only the top player area; timeline stays in place!) */}
         {game.phase === 'revealed' && isSuspensing && (
-          <div className="suspense-card">
-            <div className="suspense-disc">
-              <Disc3 size={42} color="var(--gold)" className="ghost-disc-spin" />
+          <>
+            <div className="suspense-card inline-suspense">
+              <div className="suspense-disc">
+                <Disc3 size={34} color="var(--gold)" className="ghost-disc-spin" />
+              </div>
+              <div className="suspense-inline-body">
+                <div className="odometer-year mono">{odometerYear}</div>
+                <div className="suspense-charge-track">
+                  <div className="suspense-charge-fill" />
+                </div>
+                <div style={{ color: 'var(--text-secondary)', fontWeight: 600, fontSize: '0.84rem' }}>
+                  {t('suspenseLabel')}
+                </div>
+              </div>
             </div>
-            <div className="odometer-year mono">{odometerYear}</div>
-            <div className="suspense-charge-track">
-              <div className="suspense-charge-fill" />
+
+            <div className="timeline-header-row">
+              <strong style={{ fontSize: '0.94rem' }}>
+                {t('timelineTitle', { name: activePlayer.name })}
+              </strong>
             </div>
-            <div style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
-              {t('suspenseLabel')}
-            </div>
-          </div>
+
+            <TimelineBoard
+              timeline={
+                res?.outcome === 'correct'
+                  ? activePlayer.timeline.filter((c) => c.id !== res.cardId)
+                  : activePlayer.timeline
+              }
+              players={game.players}
+              interactive={false}
+              selectedSlot={res?.activeSlotIndex ?? selectedSlot}
+            />
+          </>
         )}
 
         {/* REVEALED PHASE */}
