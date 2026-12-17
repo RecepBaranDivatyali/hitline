@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Pause, Play, RefreshCw, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { Disc3, GripVertical, Pause, Play, RefreshCw, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
 
 function formatSec(sec) {
@@ -16,10 +16,13 @@ export function VinylPlayer({
   audio,
   hostOnlyMuted = false,
   canSwapBroken = false,
+  canDragCard = false,
+  cardPlaced = false,
+  onDragCardStart,
   compact = false,
   onSwapBroken,
 }) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const stageRef = useRef(null);
   const barRefs = useRef([]);
 
@@ -290,6 +293,33 @@ export function VinylPlayer({
           </div>
         </div>
       </div>
+
+      {canDragCard && (
+        <div
+          role="button"
+          tabIndex={0}
+          className={`vinyl-mystery-card ${cardPlaced ? 'placed' : ''}`}
+          onPointerDown={onDragCardStart}
+          aria-label={lang === 'tr' ? 'Gizemli kartı zaman çizelgesine sürükle' : 'Drag mystery card to timeline'}
+        >
+          <span className="vinyl-mystery-strip" />
+          <div className="vinyl-mystery-top">
+            <GripVertical size={13} style={{ opacity: 0.65 }} />
+            <span className="mono">{lang === 'tr' ? 'KART' : 'CARD'}</span>
+          </div>
+          <Disc3 size={22} className="ghost-disc-spin" />
+          <span className="mono vinyl-mystery-q">????</span>
+          <span className="vinyl-mystery-hint">
+            {cardPlaced
+              ? lang === 'tr'
+                ? 'Taşı'
+                : 'Move'
+              : lang === 'tr'
+              ? 'Sürükle'
+              : 'Drag'}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

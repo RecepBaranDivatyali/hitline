@@ -1,5 +1,5 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Disc3, GripVertical, Plus, Sparkles, Swords, Target, XCircle } from 'lucide-react';
+import { Fragment, forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Disc3, Plus, Sparkles, Swords, Target, XCircle } from 'lucide-react';
 import { formatDecade, useI18n } from '../i18n/index.jsx';
 import { sfx } from '../lib/sfx.js';
 
@@ -19,19 +19,22 @@ function getDecadeAccent(year) {
   return DECADE_ACCENTS[dec] || '#fbbf24';
 }
 
-export function TimelineBoard({
-  timeline = [],
-  players = [],
-  interactive = false,
-  selectedSlot = null,
-  activePlacementSlot = null,
-  activePlayerName = '',
-  challenges = [],
-  disabledSlots = [],
-  newlyWonCardId = null,
-  missedCard = null,
-  onSelectSlot,
-}) {
+export const TimelineBoard = forwardRef(function TimelineBoard(
+  {
+    timeline = [],
+    players = [],
+    interactive = false,
+    selectedSlot = null,
+    activePlacementSlot = null,
+    activePlayerName = '',
+    challenges = [],
+    disabledSlots = [],
+    newlyWonCardId = null,
+    missedCard = null,
+    onSelectSlot,
+  },
+  ref
+) {
   const { lang, t } = useI18n();
   const scrollRef = useRef(null);
   const trackRef = useRef(null);
@@ -42,11 +45,10 @@ export function TimelineBoard({
 
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
-  const [peekCardId, setPeekCardId] = useState(null);
-
-  // Drag-to-insert mystery card state
   const [dragState, setDragState] = useState(null); // { x, y, hoverSlot }
+
   const dragSlotRef = useRef(null);
+  const isDraggingRef = useRef(false);
 
   const playerMap = new Map(players.map((p) => [p.id, p]));
   const isFanDeck = timeline.length >= 2;
@@ -103,7 +105,7 @@ export function TimelineBoard({
   }, [updateScrollBounds, timeline.length, interactive, selectedSlot]);
 
   useEffect(() => {
-    if (selectedSlot !== null && selectedSlotRef.current) {
+    if (selectedSlot !== null && selectedSlotRef.current && !isDraggingRef.current) {
       selectedSlotRef.current.scrollIntoView({
         behavior: 'smooth',
         inline: 'center',
@@ -132,11 +134,6 @@ export function TimelineBoard({
     }
   }, [actualMissSlotIndex]);
 
-  // Clear peek card when timeline or phase changes
-  useEffect(() => {
-    setPeekCardId(null);
-  }, [timeline.length, interactive]);
-
   const panBy = (dx) => {
     scrollRef.current?.scrollBy({ left: dx, behavior: 'smooth' });
   };
@@ -156,14 +153,13 @@ export function TimelineBoard({
         const el = cardRefs.current[i];
         if (!el) continue;
         const rect = el.getBoundingClientRect();
-        const midX = rect.left + rect.width * 0.48;
+        const midX = rect.left + rect.width * 0.45;
         if (clientX < midX) {
           candidate = i;
           break;
         }
       }
       if (!disabledSlots.includes(candidate)) return candidate;
-      // Fallback to closest non-disabled slot
       let best = null;
       let bestDist = Infinity;
       for (let s = 0; s <= timeline.length; s += 1) {
@@ -179,7 +175,6 @@ export function TimelineBoard({
     [timeline.length, disabledSlots]
   );
 
-  // Auto-pan horizontal scroll when dragging near left/right edges
   const autoPanOnDrag = useCallback((clientX) => {
     const el = scrollRef.current;
     if (!el || el.scrollWidth <= el.clientWidth + 4) return;
@@ -192,43 +187,55 @@ export function TimelineBoard({
     }
   }, []);
 
-  const handleDragStart = (e) => {
-    if (!interactive) return;
-    e.preventDefault();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    const initialSlot = selectedSlot !== null ? selectedSlot : findNearestSlot(e.clientX);
-    dragSlotRef.current = initialSlot;
-    setDragState({ x: e.clientX, y: e.clientY, hoverSlot: initialSlot });
-  };
+  const startDrag = useCallback(
+    (e) => {
+      if (!interactive) return;
+      e.preventDefault();
+      isDraggingRef.current = true;
+      const initialSlot = findNearestSlot(e.clientX);
+      dragSlotRef.current = initialSlot;
+      setDragState({ x: e.clientX, y: e.clientY, hoverSlot: initialSlot });
 
-  const handleDragMove = (e) => {
-    if (!dragState) return;
-    e.preventDefault();
-    autoPanOnDrag(e.clientX);
-    const nextSlot = findNearestSlot(e.clientX);
-    if (nextSlot !== dragSlotRef.current && nextSlot !== null) {
-      dragSlotRef.current = nextSlot;
-      sfx.click();
-    }
-    setDragState({ x: e.clientX, y: e.clientY, hoverSlot: nextSlot });
-  };
+      const onMove = (ev) => {
+        if (!isDraggingRef.current) return;
+        ev.preventDefault();
+        autoPanOnDrag(ev.clientX);
+        const nextSlot = findNearestSlot(ev.clientX);
+        if (nextSlot !== dragSlotRef.current && nextSlot !== null) {
+          dragSlotRef.current = nextSlot;
+          sfx.click();
+        }
+        setDragState({ x: ev.clientX, y: ev.clientY, hoverSlot: nextSlot });
+      };
 
-  const handleDragEnd = (e) => {
-    if (!dragState) return;
-    e.preventDefault();
-    const finalSlot = dragSlotRef.current;
-    setDragState(null);
-    dragSlotRef.current = null;
-    if (finalSlot !== null && !disabledSlots.includes(finalSlot)) {
-      onSelectSlot?.(finalSlot);
-    }
-  };
+      const onUp = () => {
+        if (!isDraggingRef.current) return;
+        isDraggingRef.current = false;
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        const finalSlot = dragSlotRef.current;
+        setDragState(null);
+        dragSlotRef.current = null;
+        if (finalSlot !== null && !disabledSlots.includes(finalSlot)) {
+          onSelectSlot?.(finalSlot);
+        }
+      };
+
+      window.addEventListener('pointermove', onMove, { passive: false });
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    },
+    [interactive, findNearestSlot, autoPanOnDrag, disabledSlots, onSelectSlot]
+  );
+
+  useImperativeHandle(ref, () => ({ startDrag }), [startDrag]);
 
   const activePreviewSlot = dragState ? dragState.hoverSlot : selectedSlot;
 
   const renderSlot = (slotIdx) => {
-    const isSelected = selectedSlot === slotIdx;
     const isDragTarget = dragState?.hoverSlot === slotIdx;
+    const isSelected = !dragState && selectedSlot === slotIdx;
     const isProtruding = isSelected || isDragTarget;
     const isActiveLocked = activePlacementSlot === slotIdx;
     const isActualMiss = actualMissSlotIndex === slotIdx;
@@ -257,11 +264,10 @@ export function TimelineBoard({
         type="button"
         disabled={isDisabled}
         aria-label={getSlotLabel(slotIdx)}
-        onClick={() => onSelectSlot?.(slotIdx)}
-        onPointerDown={isSelected && interactive ? handleDragStart : undefined}
-        onPointerMove={isSelected && interactive ? handleDragMove : undefined}
-        onPointerUp={isSelected && interactive ? handleDragEnd : undefined}
-        onPointerCancel={isSelected && interactive ? handleDragEnd : undefined}
+        onClick={() => {
+          if (!isDraggingRef.current) onSelectSlot?.(slotIdx);
+        }}
+        onPointerDown={isSelected && interactive ? startDrag : undefined}
         className={`timeline-slot ${isEdgeSlot ? 'edge-slot' : 'inner-slot'} ${
           isForcedOpen ? 'forced-open' : 'collapsible'
         } ${isProtruding ? 'protruding-card' : ''} ${isSelected ? 'selected' : ''} ${
@@ -295,7 +301,7 @@ export function TimelineBoard({
                   <span className="protrude-top-pill mono">
                     {lang === 'tr' ? 'YENİ KART' : 'NEW CARD'}
                   </span>
-                  <Disc3 size={22} className="ghost-disc-spin" />
+                  <Disc3 size={20} className="ghost-disc-spin" />
                   <span className="mono ghost-year-q">????</span>
                 </div>
               ) : challenge ? (
@@ -356,33 +362,6 @@ export function TimelineBoard({
 
   return (
     <div className={`timeline-wrapper ${canScrollLeft ? 'fade-left' : ''} ${canScrollRight ? 'fade-right' : ''}`}>
-      {interactive && (
-        <div className="mystery-drag-bar">
-          <div
-            role="button"
-            tabIndex={0}
-            className={`mystery-drag-card ${dragState ? 'is-dragging' : ''} ${selectedSlot !== null ? 'is-placed' : ''}`}
-            onPointerDown={handleDragStart}
-            onPointerMove={handleDragMove}
-            onPointerUp={handleDragEnd}
-            onPointerCancel={handleDragEnd}
-          >
-            <GripVertical size={15} className="drag-grip-icon" />
-            <Disc3 size={16} className="ghost-disc-spin" />
-            <span className="mono" style={{ fontWeight: 800 }}>????</span>
-            <span className="mystery-drag-hint">
-              {selectedSlot !== null
-                ? lang === 'tr'
-                  ? 'Başka araya sürükle veya onayla'
-                  : 'Drag to move or confirm below'
-                : lang === 'tr'
-                ? 'Kartı tutup araya sürükle — veya boşluğa dokun'
-                : 'Drag card into the deck — or tap any gap'}
-            </span>
-          </div>
-        </div>
-      )}
-
       {canScrollLeft && (
         <button
           type="button"
@@ -413,7 +392,6 @@ export function TimelineBoard({
           {renderSlot(0)}
           {timeline.map((card, idx) => {
             const isWon = newlyWonCardId === card.id;
-            const isPeeking = peekCardId === card.id;
             const isAfterOpenSlot = activePreviewSlot === idx;
             const isBeforeOpenSlot = activePreviewSlot === idx + 1;
             const accent = getDecadeAccent(card.year);
@@ -424,12 +402,7 @@ export function TimelineBoard({
                     cardRefs.current[idx] = node;
                     if (isWon) wonCardRef.current = node;
                   }}
-                  onClick={() => {
-                    if (isFanDeck) {
-                      setPeekCardId((prev) => (prev === card.id ? null : card.id));
-                    }
-                  }}
-                  className={`song-card ${isWon ? 'newly-won' : ''} ${isPeeking ? 'is-peeking' : ''} ${
+                  className={`song-card ${isWon ? 'newly-won' : ''} ${
                     isAfterOpenSlot ? 'after-open-slot' : ''
                   } ${isBeforeOpenSlot ? 'before-open-slot' : ''}`}
                   style={{ '--decade-accent': accent, '--card-z': idx + 2 }}
@@ -474,4 +447,4 @@ export function TimelineBoard({
       )}
     </div>
   );
-}
+});

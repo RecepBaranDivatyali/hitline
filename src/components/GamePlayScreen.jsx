@@ -86,6 +86,7 @@ export function GamePlayScreen({
   const badgeTimerRef = useRef(null);
   const flashTimerRef = useRef(null);
   const prevTimelineIdsRef = useRef('');
+  const timelineRef = useRef(null);
 
   const toggleFastPcFlow = useCallback(() => {
     sfx.click();
@@ -774,6 +775,9 @@ export function GamePlayScreen({
               audio={audio}
               hostOnlyMuted={hostOnlyMuted}
               canSwapBroken={canControlActive || isHost}
+              canDragCard={canControlActive}
+              cardPlaced={selectedSlot !== null}
+              onDragCardStart={(e) => timelineRef.current?.startDrag(e)}
               onSwapBroken={onSwapBroken}
             />
 
@@ -862,6 +866,7 @@ export function GamePlayScreen({
             </div>
 
             <TimelineBoard
+              ref={timelineRef}
               timeline={activePlayer.timeline}
               players={game.players}
               interactive={canControlActive}
@@ -978,6 +983,7 @@ export function GamePlayScreen({
             )}
 
             <TimelineBoard
+              ref={timelineRef}
               timeline={activePlayer.timeline}
               players={game.players}
               interactive={isOnline ? canOnlineViewerChallenge : Boolean(partyChallengerId)}
