@@ -18,6 +18,7 @@ export function VinylPlayer({
   canSwapBroken = false,
   canDragCard = false,
   cardPlaced = false,
+  isDraggingCard = false,
   onDragCardStart,
   compact = false,
   onSwapBroken,
@@ -129,72 +130,104 @@ export function VinylPlayer({
   const ringOffset = ringCircumference * (1 - ratio);
   const endingSoon = audio.isPlaying && dur - audio.currentTime <= 5;
 
+  const showTopCard = canDragCard && !cardPlaced && !isDraggingCard;
+
   return (
     <div className={`vinyl-deck ${audio.isPlaying ? 'is-playing' : ''}`}>
-      <div ref={stageRef} className="turntable-stage">
-        <div className={`turntable-halo ${audio.isPlaying ? 'playing' : ''}`} />
-
-        {audio.isPlaying && (
-          <>
-            <div className="vinyl-ripple r1" aria-hidden="true" />
-            <div className="vinyl-ripple r2" aria-hidden="true" />
-            <div className="floating-notes" aria-hidden="true">
-              <span className="float-note n1">♪</span>
-              <span className="float-note n2">♫</span>
-              <span className="float-note n3">✦</span>
-              <span className="float-note n4">♬</span>
-            </div>
-          </>
-        )}
-
-        <svg className={`radial-ring ${endingSoon ? 'ending-soon' : ''}`} viewBox="0 0 136 136" aria-hidden="true">
-          <defs>
-            <linearGradient id="hitlineRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#fbbf24" />
-              <stop offset="100%" stopColor="#ec4899" />
-            </linearGradient>
-          </defs>
-          <circle
-            cx="68"
-            cy="68"
-            r={ringRadius}
-            fill="none"
-            stroke="rgba(255,255,255,0.08)"
-            strokeWidth="4"
-          />
-          <circle
-            cx="68"
-            cy="68"
-            r={ringRadius}
-            fill="none"
-            stroke="url(#hitlineRingGrad)"
-            strokeWidth="4"
-            strokeLinecap="round"
-            strokeDasharray={ringCircumference}
-            strokeDashoffset={ringOffset}
-            transform="rotate(-90 68 68)"
-          />
-        </svg>
-
-        <button
-          type="button"
-          className={`turntable-btn ${audio.isPlaying ? 'spinning' : ''}`}
-          onClick={audio.togglePlay}
-          aria-label={audio.isPlaying ? t('pauseBtn') : t('playBtn')}
-        >
-          <div className="vinyl-sheen" />
-          <div className="turntable-center">
-            {audio.isPlaying ? <Pause size={18} /> : <Play size={18} />}
-            <span className="turntable-spindle" aria-hidden="true" />
+      {canDragCard ? (
+        <div className="deck-stack-stage">
+          <div className={`deck-next-card ${!showTopCard ? 'revealed' : ''}`} aria-hidden="true">
+            <span className="deck-next-strip" />
+            <Disc3 size={18} style={{ opacity: 0.45 }} />
+            <span className="mono deck-next-label">
+              {lang === 'tr' ? 'SONRAKİ TUR' : 'NEXT TURN'}
+            </span>
           </div>
-        </button>
 
-        <div className={`tonearm ${audio.isPlaying ? 'engaged' : ''}`} aria-hidden="true">
-          <div className="tonearm-pivot" />
-          <div className="tonearm-arm" />
-          <div className="tonearm-head" />
+          {showTopCard && (
+            <div
+              role="button"
+              tabIndex={0}
+              className={`deck-top-card ${audio.isPlaying ? 'is-playing' : ''}`}
+              onPointerDown={onDragCardStart}
+              aria-label={lang === 'tr' ? 'Gizemli kartı zaman çizelgesine sürükle' : 'Drag mystery card to timeline'}
+            >
+              <span className="vinyl-mystery-strip" />
+              <div className="vinyl-mystery-top">
+                <GripVertical size={12} style={{ opacity: 0.7 }} />
+                <span className="mono">{lang === 'tr' ? 'SÜRÜKLE' : 'DRAG'}</span>
+              </div>
+              <Disc3 size={24} className={audio.isPlaying ? 'ghost-disc-spin' : ''} />
+              <span className="mono vinyl-mystery-q">????</span>
+            </div>
+          )}
         </div>
-      </div>
+      ) : (
+        <div ref={stageRef} className="turntable-stage">
+          <div className={`turntable-halo ${audio.isPlaying ? 'playing' : ''}`} />
+
+          {audio.isPlaying && (
+            <>
+              <div className="vinyl-ripple r1" aria-hidden="true" />
+              <div className="vinyl-ripple r2" aria-hidden="true" />
+              <div className="floating-notes" aria-hidden="true">
+                <span className="float-note n1">♪</span>
+                <span className="float-note n2">♫</span>
+                <span className="float-note n3">✦</span>
+                <span className="float-note n4">♬</span>
+              </div>
+            </>
+          )}
+
+          <svg className={`radial-ring ${endingSoon ? 'ending-soon' : ''}`} viewBox="0 0 136 136" aria-hidden="true">
+            <defs>
+              <linearGradient id="hitlineRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#fbbf24" />
+                <stop offset="100%" stopColor="#ec4899" />
+              </linearGradient>
+            </defs>
+            <circle
+              cx="68"
+              cy="68"
+              r={ringRadius}
+              fill="none"
+              stroke="rgba(255,255,255,0.08)"
+              strokeWidth="4"
+            />
+            <circle
+              cx="68"
+              cy="68"
+              r={ringRadius}
+              fill="none"
+              stroke="url(#hitlineRingGrad)"
+              strokeWidth="4"
+              strokeLinecap="round"
+              strokeDasharray={ringCircumference}
+              strokeDashoffset={ringOffset}
+              transform="rotate(-90 68 68)"
+            />
+          </svg>
+
+          <button
+            type="button"
+            className={`turntable-btn ${audio.isPlaying ? 'spinning' : ''}`}
+            onClick={audio.togglePlay}
+            aria-label={audio.isPlaying ? t('pauseBtn') : t('playBtn')}
+          >
+            <div className="vinyl-sheen" />
+            <div className="turntable-center">
+              {audio.isPlaying ? <Pause size={18} /> : <Play size={18} />}
+              <span className="turntable-spindle" aria-hidden="true" />
+            </div>
+          </button>
+
+          <div className={`tonearm ${audio.isPlaying ? 'engaged' : ''}`} aria-hidden="true">
+            <div className="tonearm-pivot" />
+            <div className="tonearm-arm" />
+            <div className="tonearm-head" />
+          </div>
+        </div>
+      )}
 
       <div className="vinyl-controls">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
@@ -293,33 +326,6 @@ export function VinylPlayer({
           </div>
         </div>
       </div>
-
-      {canDragCard && (
-        <div
-          role="button"
-          tabIndex={0}
-          className={`vinyl-mystery-card ${cardPlaced ? 'placed' : ''}`}
-          onPointerDown={onDragCardStart}
-          aria-label={lang === 'tr' ? 'Gizemli kartı zaman çizelgesine sürükle' : 'Drag mystery card to timeline'}
-        >
-          <span className="vinyl-mystery-strip" />
-          <div className="vinyl-mystery-top">
-            <GripVertical size={13} style={{ opacity: 0.65 }} />
-            <span className="mono">{lang === 'tr' ? 'KART' : 'CARD'}</span>
-          </div>
-          <Disc3 size={22} className="ghost-disc-spin" />
-          <span className="mono vinyl-mystery-q">????</span>
-          <span className="vinyl-mystery-hint">
-            {cardPlaced
-              ? lang === 'tr'
-                ? 'Taşı'
-                : 'Move'
-              : lang === 'tr'
-              ? 'Sürükle'
-              : 'Drag'}
-          </span>
-        </div>
-      )}
     </div>
   );
 }

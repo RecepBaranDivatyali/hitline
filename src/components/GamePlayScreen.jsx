@@ -79,6 +79,7 @@ export function GamePlayScreen({
   const [floatingBadge, setFloatingBadge] = useState(null);
   const [stageFlash, setStageFlash] = useState(null);
   const [boughtCardId, setBoughtCardId] = useState(null);
+  const [isDraggingCard, setIsDraggingCard] = useState(false);
 
   const prevPhaseRef = useRef(game.phase);
   const prevTurnRef = useRef(game.turnNumber);
@@ -777,6 +778,7 @@ export function GamePlayScreen({
               canSwapBroken={canControlActive || isHost}
               canDragCard={canControlActive}
               cardPlaced={selectedSlot !== null}
+              isDraggingCard={isDraggingCard}
               onDragCardStart={(e) => timelineRef.current?.startDrag(e)}
               onSwapBroken={onSwapBroken}
             />
@@ -872,6 +874,7 @@ export function GamePlayScreen({
               interactive={canControlActive}
               selectedSlot={selectedSlot}
               newlyWonCardId={boughtCardId}
+              onDragChange={setIsDraggingCard}
               onSelectSlot={(idx) => {
                 sfx.click();
                 haptics.tap();

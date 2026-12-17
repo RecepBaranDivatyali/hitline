@@ -32,6 +32,7 @@ export const TimelineBoard = forwardRef(function TimelineBoard(
     newlyWonCardId = null,
     missedCard = null,
     onSelectSlot,
+    onDragChange,
   },
   ref
 ) {
@@ -42,10 +43,13 @@ export const TimelineBoard = forwardRef(function TimelineBoard(
   const selectedSlotRef = useRef(null);
   const wonCardRef = useRef(null);
   const actualMissRef = useRef(null);
+  const dragGhostRef = useRef(null);
+  const dragRangeRef = useRef(null);
 
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
-  const [dragState, setDragState] = useState(null); // { x, y, hoverSlot }
+  const [isDragging, setIsDragging] = useState(false);
+  const [hoverSlot, setHoverSlot] = useState(null);
 
   const dragSlotRef = useRef(null);
   const isDraggingRef = useRef(false);
@@ -138,74 +142,114 @@ export const TimelineBoard = forwardRef(function TimelineBoard(
     scrollRef.current?.scrollBy({ left: dx, behavior: 'smooth' });
   };
 
-  const getSlotLabel = (idx) => {
-    if (timeline.length === 0) return '?';
-    if (idx === 0) return t('slotBefore', { year: timeline[0].year });
-    if (idx === timeline.length) return t('slotAfter', { year: timeline[timeline.length - 1].year });
-    return t('slotBetween', { left: timeline[idx - 1].year, right: timeline[idx].year });
-  };
-
-  // Compute nearest valid slot index from horizontal pointer position
-  const findNearestSlot = useCallback(
-    (clientX) => {
-      let candidate = timeline.length;
-      for (let i = 0; i < timeline.length; i += 1) {
-        const el = cardRefs.current[i];
-        if (!el) continue;
-        const rect = el.getBoundingClientRect();
-        const midX = rect.left + rect.width * 0.45;
-        if (clientX < midX) {
-          candidate = i;
-          break;
-        }
-      }
-      if (!disabledSlots.includes(candidate)) return candidate;
-      let best = null;
-      let bestDist = Infinity;
-      for (let s = 0; s <= timeline.length; s += 1) {
-        if (disabledSlots.includes(s)) continue;
-        const dist = Math.abs(s - candidate);
-        if (dist < bestDist) {
-          bestDist = dist;
-          best = s;
-        }
-      }
-      return best;
+  const getSlotLabel = useCallback(
+    (idx) => {
+      if (timeline.length === 0) return '?';
+      if (idx === 0) return t('slotBefore', { year: timeline[0].year });
+      if (idx === timeline.length) return t('slotAfter', { year: timeline[timeline.length - 1].year });
+      return t('slotBetween', { left: timeline[idx - 1].year, right: timeline[idx].year });
     },
-    [timeline.length, disabledSlots]
+    [timeline, t]
   );
 
-  const autoPanOnDrag = useCallback((clientX) => {
-    const el = scrollRef.current;
-    if (!el || el.scrollWidth <= el.clientWidth + 4) return;
-    const rect = el.getBoundingClientRect();
-    const edge = 48;
-    if (clientX < rect.left + edge) {
-      el.scrollLeft -= 14;
-    } else if (clientX > rect.right - edge) {
-      el.scrollLeft += 14;
-    }
-  }, []);
-
+  // Zero-lag GPU-accelerated drag: updates ghost via direct DOM transform,
+  // caches card midpoints once at drag start, and only triggers React state when hoverSlot changes!
   const startDrag = useCallback(
     (e) => {
       if (!interactive) return;
       e.preventDefault();
       isDraggingRef.current = true;
-      const initialSlot = findNearestSlot(e.clientX);
+      onDragChange?.(true);
+
+      const scrollEl = scrollRef.current;
+      const scrollRect = scrollEl ? scrollEl.getBoundingClientRect() : null;
+      const initialScrollLeft = scrollEl ? scrollEl.scrollLeft : 0;
+
+      // Measure card midpoints ONCE at drag start (avoids layout thrash on every pointermove)
+      const baseMidpoints = [];
+      for (let i = 0; i < timeline.length; i += 1) {
+        const el = cardRefs.current[i];
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        baseMidpoints.push({ idx: i, midX: rect.left + rect.width * 0.45 + initialScrollLeft });
+      }
+
+      const resolveSlot = (clientX) => {
+        const currentScrollLeft = scrollEl ? scrollEl.scrollLeft : 0;
+        const docX = clientX + currentScrollLeft;
+        let candidate = timeline.length;
+        for (let i = 0; i < baseMidpoints.length; i += 1) {
+          if (docX < baseMidpoints[i].midX) {
+            candidate = baseMidpoints[i].idx;
+            break;
+          }
+        }
+        if (!disabledSlots.includes(candidate)) return candidate;
+        let best = null;
+        let bestDist = Infinity;
+        for (let s = 0; s <= timeline.length; s += 1) {
+          if (disabledSlots.includes(s)) continue;
+          const dist = Math.abs(s - candidate);
+          if (dist < bestDist) {
+            bestDist = dist;
+            best = s;
+          }
+        }
+        return best;
+      };
+
+      const positionGhost = (x, y) => {
+        const ghost = dragGhostRef.current;
+        if (ghost) {
+          ghost.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -82%) rotate(-4deg)`;
+        }
+      };
+
+      const initialSlot = resolveSlot(e.clientX);
       dragSlotRef.current = initialSlot;
-      setDragState({ x: e.clientX, y: e.clientY, hoverSlot: initialSlot });
+      setIsDragging(true);
+      setHoverSlot(initialSlot);
+
+      // Position ghost immediately on next frame once mounted
+      requestAnimationFrame(() => {
+        positionGhost(e.clientX, e.clientY);
+        if (dragRangeRef.current && initialSlot !== null) {
+          dragRangeRef.current.textContent = getSlotLabel(initialSlot);
+        }
+      });
+
+      let rafPending = false;
+      let lastX = e.clientX;
+      let lastY = e.clientY;
 
       const onMove = (ev) => {
         if (!isDraggingRef.current) return;
         ev.preventDefault();
-        autoPanOnDrag(ev.clientX);
-        const nextSlot = findNearestSlot(ev.clientX);
-        if (nextSlot !== dragSlotRef.current && nextSlot !== null) {
-          dragSlotRef.current = nextSlot;
-          sfx.click();
-        }
-        setDragState({ x: ev.clientX, y: ev.clientY, hoverSlot: nextSlot });
+        lastX = ev.clientX;
+        lastY = ev.clientY;
+        if (rafPending) return;
+        rafPending = true;
+        requestAnimationFrame(() => {
+          rafPending = false;
+          if (!isDraggingRef.current) return;
+          positionGhost(lastX, lastY);
+
+          if (scrollEl && scrollRect && scrollEl.scrollWidth > scrollEl.clientWidth + 4) {
+            const edge = 44;
+            if (lastX < scrollRect.left + edge) scrollEl.scrollLeft -= 12;
+            else if (lastX > scrollRect.right - edge) scrollEl.scrollLeft += 12;
+          }
+
+          const nextSlot = resolveSlot(lastX);
+          if (nextSlot !== dragSlotRef.current && nextSlot !== null) {
+            dragSlotRef.current = nextSlot;
+            setHoverSlot(nextSlot);
+            if (dragRangeRef.current) {
+              dragRangeRef.current.textContent = getSlotLabel(nextSlot);
+            }
+            sfx.click();
+          }
+        });
       };
 
       const onUp = () => {
@@ -215,8 +259,10 @@ export const TimelineBoard = forwardRef(function TimelineBoard(
         window.removeEventListener('pointerup', onUp);
         window.removeEventListener('pointercancel', onUp);
         const finalSlot = dragSlotRef.current;
-        setDragState(null);
         dragSlotRef.current = null;
+        setIsDragging(false);
+        setHoverSlot(null);
+        onDragChange?.(false);
         if (finalSlot !== null && !disabledSlots.includes(finalSlot)) {
           onSelectSlot?.(finalSlot);
         }
@@ -226,16 +272,16 @@ export const TimelineBoard = forwardRef(function TimelineBoard(
       window.addEventListener('pointerup', onUp);
       window.addEventListener('pointercancel', onUp);
     },
-    [interactive, findNearestSlot, autoPanOnDrag, disabledSlots, onSelectSlot]
+    [interactive, timeline.length, disabledSlots, getSlotLabel, onSelectSlot, onDragChange]
   );
 
   useImperativeHandle(ref, () => ({ startDrag }), [startDrag]);
 
-  const activePreviewSlot = dragState ? dragState.hoverSlot : selectedSlot;
+  const activePreviewSlot = isDragging ? hoverSlot : selectedSlot;
 
   const renderSlot = (slotIdx) => {
-    const isDragTarget = dragState?.hoverSlot === slotIdx;
-    const isSelected = !dragState && selectedSlot === slotIdx;
+    const isDragTarget = isDragging && hoverSlot === slotIdx;
+    const isSelected = !isDragging && selectedSlot === slotIdx;
     const isProtruding = isSelected || isDragTarget;
     const isActiveLocked = activePlacementSlot === slotIdx;
     const isActualMiss = actualMissSlotIndex === slotIdx;
@@ -386,7 +432,7 @@ export const TimelineBoard = forwardRef(function TimelineBoard(
         <div
           ref={trackRef}
           className={`timeline-track-inner ${isFanDeck ? 'fan-deck' : ''} ${isTightFan ? 'tight-fan' : ''} ${
-            dragState ? 'dragging-active' : ''
+            isDragging ? 'dragging-active' : ''
           }`}
         >
           {renderSlot(0)}
@@ -429,20 +475,11 @@ export const TimelineBoard = forwardRef(function TimelineBoard(
         </div>
       </div>
 
-      {dragState && (
-        <div
-          className="drag-floating-card"
-          style={{
-            left: dragState.x,
-            top: dragState.y,
-          }}
-          aria-hidden="true"
-        >
+      {isDragging && (
+        <div ref={dragGhostRef} className="drag-floating-card" aria-hidden="true">
           <Disc3 size={22} className="ghost-disc-spin" />
           <span className="mono">????</span>
-          {dragState.hoverSlot !== null && (
-            <span className="drag-floating-range">{getSlotLabel(dragState.hoverSlot)}</span>
-          )}
+          <span ref={dragRangeRef} className="drag-floating-range" />
         </div>
       )}
     </div>
