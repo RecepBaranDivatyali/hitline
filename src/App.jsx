@@ -113,7 +113,15 @@ function HitLineApp() {
   const [initialRoomCode, setInitialRoomCode] = useState('');
   const [roomSession, setRoomSession] = useState(null); // { code, playerId, token }
   const [roomView, setRoomView] = useState(null);
+  const [clockOffsetMs, setClockOffsetMs] = useState(0);
   const [onlineError, setOnlineError] = useState('');
+
+  const applyRoomView = useCallback((view) => {
+    if (view && Number.isFinite(view.serverNow)) {
+      setClockOffsetMs(view.serverNow - Date.now());
+    }
+    setRoomView(view);
+  }, []);
 
   // Read ?room=XXXX from invite QR link, or restore saved session
   useEffect(() => {
@@ -156,7 +164,7 @@ function HitLineApp() {
       playerId: roomSession.playerId,
       token: roomSession.token,
       onState: (view) => {
-        setRoomView(view);
+        applyRoomView(view);
         setOnlineError('');
       },
       onKicked: () => {
@@ -581,6 +589,8 @@ function HitLineApp() {
             viewerPlayerId={roomSession.playerId}
             isHost={roomView.hostId === roomSession.playerId}
             audioMode={roomView.settings.audioMode}
+            audioSync={roomView.audioSync}
+            clockOffsetMs={clockOffsetMs}
             error={onlineError}
             onPlace={(slotIndex, bonusGuess) =>
               dispatchRoomAction('place', { slotIndex, bonusGuess })
@@ -593,6 +603,7 @@ function HitLineApp() {
             onReveal={() => dispatchRoomAction('reveal')}
             onHonorBonus={() => {}}
             onNextTurn={() => dispatchRoomAction('next-turn')}
+            onAudioSync={(cmd, offsetSec) => dispatchRoomAction('audio-sync', { cmd, offsetSec })}
           />
         )}
 

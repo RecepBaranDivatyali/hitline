@@ -14,13 +14,24 @@ function loadInitialVolume() {
   }
 }
 
-export function useAudioPlayer({ previewUrl, itunesId, enabled = true, autoPlay = true }) {
+export function useAudioPlayer({
+  previewUrl,
+  itunesId,
+  enabled = true,
+  autoPlay = true,
+  syncState = null,
+  clockOffsetMs = 0,
+}) {
   const audioRef = useRef(null);
   const retriedIdRef = useRef(null);
   const unlockedUrlRef = useRef(null);
+  const syncTimerRef = useRef(null);
+  const syncRef = useRef({ syncState: null, clockOffsetMs: 0, enabled: false });
   const audioCtxRef = useRef(null);
   const analyserRef = useRef(null);
   const sourceNodeRef = useRef(null);
+
+  syncRef.current = { syncState, clockOffsetMs, enabled };
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -92,13 +103,89 @@ export function useAudioPlayer({ previewUrl, itunesId, enabled = true, autoPlay 
       setCurrentTime(0);
     };
     const onTimeUpdate = () => setCurrentTime(audio.currentTime || 0);
+    const applySyncNow = (forceSeek = false) => {
+      const { syncState: s, clockOffsetMs: offsetMs, enabled: isEn } = syncRef.current;
+      if (!isEn || !s || !audio.src) return;
+      if (syncTimerRef.current) {
+        clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+
+      const dur = audio.duration && Number.isFinite(audio.duration) ? audio.duration : 30;
+      const baseOffset = Math.max(0, Number(s.offsetSec) || 0);
+
+      if (!s.playing) {
+        audio.pause();
+        const clamped = Math.min(dur, baseOffset);
+        if (audio.readyState >= 1 && Math.abs((audio.currentTime || 0) - clamped) > 0.25) {
+          try {
+            audio.currentTime = clamped;
+          } catch {
+            // ignore seek before ready
+          }
+        }
+        return;
+      }
+
+      const estServerNow = Date.now() + offsetMs;
+      const deltaMs = estServerNow - Number(s.startedAt || estServerNow);
+
+      if (deltaMs < -35) {
+        // Pre-buffered lead-in window: wait until exact synchronized start moment
+        audio.pause();
+        if (audio.readyState >= 1) {
+          try {
+            audio.currentTime = Math.min(dur, baseOffset);
+          } catch {
+            // ignore
+          }
+        }
+        syncTimerRef.current = setTimeout(() => {
+          syncTimerRef.current = null;
+          applySyncNow(true);
+        }, Math.min(3000, Math.max(10, -deltaMs)));
+        return;
+      }
+
+      const targetSec = baseOffset + Math.max(0, deltaMs) / 1000;
+      if (targetSec >= dur - 0.15) {
+        audio.pause();
+        return;
+      }
+
+      if (audio.readyState >= 1 && (forceSeek || Math.abs((audio.currentTime || 0) - targetSec) > 0.35)) {
+        try {
+          audio.currentTime = targetSec;
+        } catch {
+          // ignore
+        }
+      }
+      if (audio.paused) {
+        const p = audio.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            setIsLoading(false);
+            setAutoplayBlocked(true);
+          });
+        }
+      }
+    };
+
     const onLoadedMeta = () => {
       if (audio.duration && Number.isFinite(audio.duration)) {
         setDuration(audio.duration);
       }
       setIsLoading(false);
+      if (syncRef.current.syncState) {
+        applySyncNow(true);
+      }
     };
-    const onCanPlay = () => setIsLoading(false);
+    const onCanPlay = () => {
+      setIsLoading(false);
+      if (syncRef.current.syncState && audio.paused && syncRef.current.syncState.playing) {
+        applySyncNow(false);
+      }
+    };
 
     audio.addEventListener('play', onPlay);
     audio.addEventListener('pause', onPause);
@@ -122,6 +209,10 @@ export function useAudioPlayer({ previewUrl, itunesId, enabled = true, autoPlay 
 
     return () => {
       stopAppState();
+      if (syncTimerRef.current) {
+        clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
       audio.pause();
       audio.src = '';
       audio.removeEventListener('play', onPlay);
@@ -199,7 +290,7 @@ export function useAudioPlayer({ previewUrl, itunesId, enabled = true, autoPlay 
 
     // If same track is already loaded (e.g. moving from listening -> challenging/revealed), don't reload
     if (audio.src === activeSrc) {
-      if (autoPlay && audio.paused) {
+      if (!syncState && autoPlay && audio.paused) {
         audio.play().catch(() => setAutoplayBlocked(true));
       }
       return;
@@ -209,6 +300,11 @@ export function useAudioPlayer({ previewUrl, itunesId, enabled = true, autoPlay 
     setHasError(false);
     audio.src = activeSrc;
     audio.load();
+
+    if (syncState) {
+      // Synchronized playback is driven by the syncState effect & loadedmetadata/canplay
+      return;
+    }
 
     if (autoPlay) {
       const p = audio.play();
@@ -221,7 +317,117 @@ export function useAudioPlayer({ previewUrl, itunesId, enabled = true, autoPlay 
     } else {
       setIsLoading(false);
     }
-  }, [activeSrc, enabled, autoPlay]);
+  }, [activeSrc, enabled, autoPlay, syncState]);
+
+  // Synchronize playback with server clock timestamp when syncState is active (Online All-Devices)
+  const syncSeq = syncState?.seq ?? null;
+  const syncPlaying = syncState?.playing ?? null;
+  const syncStartedAt = syncState?.startedAt ?? null;
+  const syncOffsetSec = syncState?.offsetSec ?? null;
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || !enabled || !activeSrc || !syncState) return undefined;
+
+    if (syncTimerRef.current) {
+      clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+
+    const dur = audio.duration && Number.isFinite(audio.duration) ? audio.duration : 30;
+    const baseOffset = Math.max(0, Number(syncOffsetSec) || 0);
+
+    if (!syncPlaying) {
+      audio.pause();
+      if (audio.readyState >= 1) {
+        try {
+          audio.currentTime = Math.min(dur, baseOffset);
+        } catch {
+          // ignore
+        }
+      }
+      return undefined;
+    }
+
+    const runPlayAtSyncedOffset = () => {
+      const estNow = Date.now() + clockOffsetMs;
+      const elapsedSec = Math.max(0, (estNow - Number(syncStartedAt || estNow)) / 1000);
+      const targetSec = baseOffset + elapsedSec;
+      const liveDur = audio.duration && Number.isFinite(audio.duration) ? audio.duration : 30;
+      if (targetSec >= liveDur - 0.15) {
+        audio.pause();
+        return;
+      }
+      if (audio.readyState >= 1 && Math.abs((audio.currentTime || 0) - targetSec) > 0.32) {
+        try {
+          audio.currentTime = targetSec;
+        } catch {
+          // ignore
+        }
+      }
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          setIsLoading(false);
+          setAutoplayBlocked(true);
+        });
+      }
+    };
+
+    const estServerNow = Date.now() + clockOffsetMs;
+    const waitMs = Number(syncStartedAt || estServerNow) - estServerNow;
+    if (waitMs > 35) {
+      audio.pause();
+      if (audio.readyState >= 1) {
+        try {
+          audio.currentTime = Math.min(dur, baseOffset);
+        } catch {
+          // ignore
+        }
+      }
+      syncTimerRef.current = setTimeout(() => {
+        syncTimerRef.current = null;
+        runPlayAtSyncedOffset();
+      }, Math.min(3000, waitMs));
+    } else {
+      runPlayAtSyncedOffset();
+    }
+
+    return () => {
+      if (syncTimerRef.current) {
+        clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+    };
+  }, [activeSrc, enabled, syncState, syncSeq, syncPlaying, syncStartedAt, syncOffsetSec, clockOffsetMs]);
+
+  const resyncNow = useCallback(() => {
+    const audio = audioRef.current;
+    const { syncState: s, clockOffsetMs: offsetMs } = syncRef.current;
+    if (!audio || !activeSrc || !enabled) return;
+    ensureAnalyser();
+    setAutoplayBlocked(false);
+    if (!s) {
+      audio.play().catch(() => setAutoplayBlocked(true));
+      return;
+    }
+    const dur = audio.duration && Number.isFinite(audio.duration) ? audio.duration : 30;
+    const estNow = Date.now() + offsetMs;
+    const elapsedSec = s.playing ? Math.max(0, (estNow - Number(s.startedAt || estNow)) / 1000) : 0;
+    const targetSec = Math.min(dur - 0.2, Math.max(0, (Number(s.offsetSec) || 0) + elapsedSec));
+    if (audio.readyState >= 1) {
+      try {
+        audio.currentTime = targetSec;
+      } catch {
+        // ignore
+      }
+    }
+    if (s.playing) {
+      audio.play().catch(() => setAutoplayBlocked(true));
+    } else {
+      audio.pause();
+    }
+  }, [activeSrc, enabled, ensureAnalyser]);
 
   const togglePlay = useCallback(() => {
     const audio = audioRef.current;
@@ -303,5 +509,6 @@ export function useAudioPlayer({ previewUrl, itunesId, enabled = true, autoPlay 
     stop,
     pause,
     unlockAndPlay,
+    resyncNow,
   };
 }

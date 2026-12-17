@@ -165,6 +165,8 @@ export function createHitLineServer({
       code: room.code,
       status: room.game ? (room.game.phase === 'finished' ? 'finished' : 'playing') : 'lobby',
       hostId: room.hostId,
+      serverNow: Date.now(),
+      audioSync: room.audioSync ? { ...room.audioSync } : null,
       settings: { ...room.settings },
       lobbyPlayers: room.lobbyPlayers.map((p) => ({
         id: p.id,
@@ -195,6 +197,28 @@ export function createHitLineServer({
     }
   }
 
+  function startRoomAudio(room, leadInMs = 900, offsetSec = 0) {
+    const trackId = room.game?.currentCard?.itunesId || null;
+    room.audioSync = {
+      trackId,
+      playing: Boolean(trackId),
+      startedAt: Date.now() + Math.max(0, leadInMs),
+      offsetSec: Math.max(0, Number(offsetSec) || 0),
+      seq: (room.audioSync?.seq || 0) + 1,
+    };
+  }
+
+  function pauseRoomAudio(room, offsetSec = 0) {
+    const trackId = room.game?.currentCard?.itunesId || null;
+    room.audioSync = {
+      trackId,
+      playing: false,
+      startedAt: Date.now(),
+      offsetSec: Math.max(0, Number(offsetSec) || 0),
+      seq: (room.audioSync?.seq || 0) + 1,
+    };
+  }
+
   function clearChallengeTimer(room) {
     if (room.challengeTimer) {
       clearTimeout(room.challengeTimer);
@@ -212,6 +236,7 @@ export function createHitLineServer({
       if (!room.game || room.game.phase !== 'challenging') return;
       try {
         revealTurn(room.game);
+        pauseRoomAudio(room, 0);
         broadcastRoom(room);
       } catch {
         // ignore if already transitioned
@@ -441,6 +466,7 @@ export function createHitLineServer({
             { id: playerId, token, name, avatar, color, connected: false },
           ],
           game: null,
+          audioSync: null,
           seenSongIds: [],
           seenByPack: {},
           clients: new Map(),
@@ -597,6 +623,7 @@ export function createHitLineServer({
             recentSongIds: combinedRecent,
           });
           recordRoomSongs(room);
+          startRoomAudio(room, 900, 0);
           broadcastRoom(room);
           sendJson(res, 200, { state: buildRoomView(room, body.playerId) });
           return;
@@ -661,6 +688,7 @@ export function createHitLineServer({
             }
             clearChallengeTimer(room);
             room.game = null;
+            room.audioSync = null;
             broadcastRoom(room);
             sendJson(res, 200, { state: buildRoomView(room, body.playerId) });
             return;
@@ -673,40 +701,75 @@ export function createHitLineServer({
           switch (type) {
             case 'place':
               placeCard(room.game, body.playerId, Number(body.slotIndex), body.bonusGuess || null);
+              if (room.game.phase === 'revealed') pauseRoomAudio(room, 0);
               syncChallengeTimer(room);
               break;
             case 'skip':
               skipCurrentSong(room.game, body.playerId);
+              startRoomAudio(room, 900, 0);
               break;
             case 'buy-card':
               buyCardWithTokens(room.game, body.playerId);
               break;
             case 'swap-broken':
+              if (body.playerId !== room.hostId) {
+                throw new EngineError('HOST_ONLY', 'Only the host can swap a broken track.');
+              }
               swapBrokenSong(room.game, body.playerId);
+              startRoomAudio(room, 900, 0);
               break;
             case 'challenge':
               submitChallenge(room.game, body.playerId, Number(body.slotIndex));
-              if (room.game.phase !== 'challenging') clearChallengeTimer(room);
+              if (room.game.phase !== 'challenging') {
+                clearChallengeTimer(room);
+                if (room.game.phase === 'revealed') pauseRoomAudio(room, 0);
+              }
               break;
             case 'pass-challenge':
               passChallenge(room.game, body.playerId);
-              if (room.game.phase !== 'challenging') clearChallengeTimer(room);
+              if (room.game.phase !== 'challenging') {
+                clearChallengeTimer(room);
+                if (room.game.phase === 'revealed') pauseRoomAudio(room, 0);
+              }
               break;
             case 'reveal': {
-              const active = room.game.players[room.game.activePlayerIndex];
-              if (body.playerId !== room.hostId && body.playerId !== active?.id) {
-                throw new EngineError('NOT_AUTHORIZED', 'Only host or active player can reveal early.');
+              if (body.playerId !== room.hostId) {
+                throw new EngineError('HOST_ONLY', 'Only the host can reveal early.');
               }
               clearChallengeTimer(room);
               revealTurn(room.game);
+              pauseRoomAudio(room, 0);
               break;
             }
             case 'next-turn': {
-              const active = room.game.players[room.game.activePlayerIndex];
-              if (body.playerId !== room.hostId && body.playerId !== active?.id) {
-                throw new EngineError('NOT_AUTHORIZED', 'Only host or active player can continue.');
+              if (body.playerId !== room.hostId) {
+                throw new EngineError('HOST_ONLY', 'Only the host can advance to the next turn.');
               }
               advanceTurn(room.game);
+              if (room.game.phase === 'listening') {
+                startRoomAudio(room, 900, 0);
+              } else {
+                pauseRoomAudio(room, 0);
+              }
+              break;
+            }
+            case 'audio-sync': {
+              if (body.playerId !== room.hostId) {
+                throw new EngineError('HOST_ONLY', 'Only the host can control synchronized audio.');
+              }
+              const cmd = String(body.cmd || '');
+              const sec = Math.max(0, Math.min(30, Number(body.offsetSec) || 0));
+              if (cmd === 'pause') {
+                pauseRoomAudio(room, sec);
+              } else if (cmd === 'replay') {
+                startRoomAudio(room, 450, 0);
+              } else if (cmd === 'seek') {
+                const wasPlaying = room.audioSync?.playing ?? true;
+                if (wasPlaying) startRoomAudio(room, 250, sec);
+                else pauseRoomAudio(room, sec);
+              } else {
+                startRoomAudio(room, 350, sec);
+              }
               break;
             }
             default:

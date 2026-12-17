@@ -118,7 +118,16 @@ test('multiplayer room lifecycle, SSE anti-cheat, and turn resolution', async ()
     assert.equal(passed.data.state.game.phase, 'revealed');
     assert.ok(passed.data.state.game.currentCard.year);
 
-    // Host advances to next turn
+    // Guest cannot call host-only actions (next-turn, swap-broken, audio-sync)
+    const guestNextAttempt = await reqJson(baseUrl, `/api/rooms/${code}/action`, 'POST', {
+      playerId: guestId,
+      token: guestToken,
+      type: 'next-turn',
+    });
+    assert.equal(guestNextAttempt.status, 400);
+    assert.equal(guestNextAttempt.data.error, 'HOST_ONLY');
+
+    // Host advances to next turn -> refreshes audioSync + serverNow
     const next = await reqJson(baseUrl, `/api/rooms/${code}/action`, 'POST', {
       playerId: hostId,
       token: hostToken,
@@ -127,6 +136,30 @@ test('multiplayer room lifecycle, SSE anti-cheat, and turn resolution', async ()
     assert.equal(next.status, 200);
     assert.equal(next.data.state.game.phase, 'listening');
     assert.equal(next.data.state.game.turnNumber, 2);
+    assert.ok(Number.isFinite(next.data.state.serverNow));
+    assert.equal(next.data.state.audioSync?.playing, true);
+
+    // Host can pause/replay synchronized audio; guest cannot
+    const guestAudioAttempt = await reqJson(baseUrl, `/api/rooms/${code}/action`, 'POST', {
+      playerId: guestId,
+      token: guestToken,
+      type: 'audio-sync',
+      cmd: 'pause',
+      offsetSec: 5,
+    });
+    assert.equal(guestAudioAttempt.status, 400);
+    assert.equal(guestAudioAttempt.data.error, 'HOST_ONLY');
+
+    const hostPause = await reqJson(baseUrl, `/api/rooms/${code}/action`, 'POST', {
+      playerId: hostId,
+      token: hostToken,
+      type: 'audio-sync',
+      cmd: 'pause',
+      offsetSec: 7.5,
+    });
+    assert.equal(hostPause.status, 200);
+    assert.equal(hostPause.data.state.audioSync?.playing, false);
+    assert.equal(hostPause.data.state.audioSync?.offsetSec, 7.5);
 
     // Reconnect with same playerId + token
     const reconn = await reqJson(baseUrl, `/api/rooms/${code}/join`, 'POST', {

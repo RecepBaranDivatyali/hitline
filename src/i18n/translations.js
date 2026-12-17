@@ -160,6 +160,10 @@ export const TRANSLATIONS = {
     challengedSlotLabel: '{name} challenges',
     lockedByActive: '{name} locked here',
     revealNowBtn: 'Reveal Answer!',
+    waitingHostReveal: 'Waiting for the host to reveal...',
+    waitingHostNext: 'Waiting for the host to start the next turn...',
+    syncAudioBtn: 'Sync & Listen',
+    audioSyncedBadge: 'Synced',
 
     // Reveal Phase
     outcomeCorrect: 'Spot On! {name} keeps the card!',
@@ -436,6 +440,10 @@ export const TRANSLATIONS = {
     challengedSlotLabel: '{name} itiraz etti',
     lockedByActive: '{name} buraya koydu',
     revealNowBtn: 'Kartı Aç!',
+    waitingHostReveal: 'Oda sahibinin kartı açması bekleniyor...',
+    waitingHostNext: 'Sonraki tur için oda sahibi bekleniyor...',
+    syncAudioBtn: 'Senkronize Et & Dinle',
+    audioSyncedBadge: 'Senkronize',
 
     // Reveal Phase
     outcomeCorrect: 'Tam İsabet! {name} kartı kazandı!',

@@ -15,15 +15,23 @@ const EQ_BAR_HEIGHTS = [
 export function VinylPlayer({
   audio,
   hostOnlyMuted = false,
+  syncedGuest = false,
+  syncedHost = false,
   canSwapBroken = false,
   canDragCard = false,
   cardPlaced = false,
   isDraggingCard = false,
   onDragCardStart,
+  onTogglePlay,
+  onReplay,
+  onSeek,
   compact = false,
   onSwapBroken,
 }) {
   const { lang, t } = useI18n();
+  const handleToggle = onTogglePlay || audio.togglePlay;
+  const handleReplay = onReplay || audio.replay;
+  const handleSeek = onSeek || audio.seek;
   const stageRef = useRef(null);
   const barRefs = useRef([]);
 
@@ -242,7 +250,7 @@ export function VinylPlayer({
           <button
             type="button"
             className={`turntable-btn ${audio.isPlaying ? 'spinning' : ''}`}
-            onClick={audio.togglePlay}
+            onClick={handleToggle}
             aria-label={audio.isPlaying ? t('pauseBtn') : t('playBtn')}
           >
             <div className="vinyl-sheen" />
@@ -302,25 +310,50 @@ export function VinylPlayer({
 
         <div
           className="progress-track"
+          style={syncedGuest ? { cursor: 'default' } : undefined}
           onClick={(e) => {
+            if (syncedGuest) return;
             const rect = e.currentTarget.getBoundingClientRect();
             const ratioClick = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-            audio.seek(ratioClick * dur);
+            handleSeek(ratioClick * dur);
           }}
         >
           <div className="progress-fill" style={{ width: `${pct}%` }} />
         </div>
 
         <div className="vinyl-btn-row">
-          <button type="button" className="btn btn-primary btn-sm" onClick={audio.togglePlay}>
-            {audio.isPlaying ? <Pause size={14} /> : <Play size={14} />}
-            <span>{audio.isPlaying ? t('pauseBtn') : t('playBtn')}</span>
-          </button>
+          {syncedGuest ? (
+            <>
+              {audio.autoplayBlocked || !audio.isPlaying ? (
+                <button type="button" className="btn btn-primary btn-sm" onClick={audio.resyncNow}>
+                  <Play size={14} />
+                  <span>{t('syncAudioBtn')}</span>
+                </button>
+              ) : (
+                <span className="pack-badge ready" style={{ fontSize: '0.72rem' }}>
+                  {t('audioSyncedBadge')}
+                </span>
+              )}
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn btn-primary btn-sm" onClick={handleToggle}>
+                {audio.isPlaying ? <Pause size={14} /> : <Play size={14} />}
+                <span>{audio.isPlaying ? t('pauseBtn') : t('playBtn')}</span>
+              </button>
 
-          <button type="button" className="btn btn-secondary btn-sm" onClick={audio.replay}>
-            <RotateCcw size={14} />
-            <span>{t('replayBtn')}</span>
-          </button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={handleReplay}>
+                <RotateCcw size={14} />
+                <span>{t('replayBtn')}</span>
+              </button>
+
+              {syncedHost && (
+                <span className="pack-badge ready" style={{ fontSize: '0.7rem' }}>
+                  {t('audioSyncedBadge')}
+                </span>
+              )}
+            </>
+          )}
 
           {canSwapBroken && (audio.hasError || !audio.isLoading) && (
             <button

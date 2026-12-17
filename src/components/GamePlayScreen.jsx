@@ -43,6 +43,8 @@ export function GamePlayScreen({
   viewerPlayerId,
   isHost = true,
   audioMode = 'all-devices',
+  audioSync = null,
+  clockOffsetMs = 0,
   error = '',
   onPlace,
   onSkip,
@@ -53,6 +55,7 @@ export function GamePlayScreen({
   onReveal,
   onHonorBonus,
   onNextTurn,
+  onAudioSync,
 }) {
   const { lang, t } = useI18n();
   const activePlayer = game.players[game.activePlayerIndex];
@@ -128,6 +131,7 @@ export function GamePlayScreen({
     (!fastPcFlow || game.turnNumber === 1);
 
   const hostOnlyMuted = isOnline && audioMode === 'host-only' && !isHost;
+  const isSyncedOnlineAudio = isOnline && audioMode === 'all-devices' && game.phase !== 'revealed';
   const audioEnabled =
     (game.phase === 'listening' || game.phase === 'challenging' || game.phase === 'revealed') &&
     !isAwaitingHandoff &&
@@ -139,7 +143,40 @@ export function GamePlayScreen({
     itunesId: game.currentCard?.itunesId,
     enabled: audioEnabled,
     autoPlay: shouldAutoPlay,
+    syncState: isSyncedOnlineAudio ? audioSync : null,
+    clockOffsetMs,
   });
+
+  const handleTogglePlay = useCallback(() => {
+    if (isSyncedOnlineAudio && onAudioSync) {
+      if (!isHost) {
+        audio.resyncNow();
+        return;
+      }
+      onAudioSync(audio.isPlaying ? 'pause' : 'play', audio.currentTime || 0);
+      return;
+    }
+    audio.togglePlay();
+  }, [isSyncedOnlineAudio, onAudioSync, isHost, audio]);
+
+  const handleReplayAudio = useCallback(() => {
+    if (isSyncedOnlineAudio && onAudioSync) {
+      if (isHost) onAudioSync('replay', 0);
+      return;
+    }
+    audio.replay();
+  }, [isSyncedOnlineAudio, onAudioSync, isHost, audio]);
+
+  const handleSeekAudio = useCallback(
+    (sec) => {
+      if (isSyncedOnlineAudio && onAudioSync) {
+        if (isHost) onAudioSync('seek', sec);
+        return;
+      }
+      audio.seek(sec);
+    },
+    [isSyncedOnlineAudio, onAudioSync, isHost, audio]
+  );
 
   // Compute reveal metrics (tight hit & years off)
   const revealInsight = useMemo(() => {
@@ -370,13 +407,13 @@ export function GamePlayScreen({
       if (e.code === 'Space' && !isAwaitingHandoff && audioEnabled) {
         e.preventDefault();
         e.stopPropagation();
-        audio.togglePlay();
+        handleTogglePlay();
         return;
       }
       if (e.code === 'KeyR' && !isAwaitingHandoff && audioEnabled) {
         e.preventDefault();
         e.stopPropagation();
-        audio.replay();
+        handleReplayAudio();
         return;
       }
 
@@ -436,7 +473,7 @@ export function GamePlayScreen({
         } else if (
           game.phase === 'revealed' &&
           !isSuspensing &&
-          (!isOnline || isHost || viewerPlayerId === activePlayer?.id)
+          (!isOnline || isHost)
         ) {
           e.preventDefault();
           e.stopPropagation();
@@ -452,7 +489,8 @@ export function GamePlayScreen({
     partyChallengerId,
     isAwaitingHandoff,
     audioEnabled,
-    audio,
+    handleTogglePlay,
+    handleReplayAudio,
     game.phase,
     canControlActive,
     activePlayer,
@@ -785,11 +823,16 @@ export function GamePlayScreen({
             <VinylPlayer
               audio={audio}
               hostOnlyMuted={hostOnlyMuted}
-              canSwapBroken={canControlActive || isHost}
+              syncedGuest={isSyncedOnlineAudio && !isHost}
+              syncedHost={isSyncedOnlineAudio && isHost}
+              canSwapBroken={isOnline ? isHost : canControlActive}
               canDragCard={canControlActive}
               cardPlaced={selectedSlot !== null}
               isDraggingCard={isDraggingCard}
               onDragCardStart={(e) => timelineRef.current?.startDrag(e)}
+              onTogglePlay={handleTogglePlay}
+              onReplay={handleReplayAudio}
+              onSeek={handleSeekAudio}
               onSwapBroken={onSwapBroken}
             />
 
@@ -1018,10 +1061,14 @@ export function GamePlayScreen({
                 </button>
               )}
 
-              {(!isOnline || isHost || viewerPlayerId === activePlayer.id) && (
+              {(!isOnline || isHost) ? (
                 <button type="button" className="btn btn-primary pulse-cta" onClick={onReveal}>
                   <span>{t('revealNowBtn')}</span>
                 </button>
+              ) : (
+                <span style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', alignSelf: 'center' }}>
+                  {t('waitingHostReveal')}
+                </span>
               )}
             </div>
           </>
@@ -1261,12 +1308,16 @@ export function GamePlayScreen({
               }
             />
 
-            {(!isOnline || isHost || viewerPlayerId === activePlayer.id) && (
+            {(!isOnline || isHost) ? (
               <div style={{ marginTop: 14, display: 'flex', justifyContent: 'flex-end' }}>
                 <button type="button" className="btn btn-primary" onClick={onNextTurn}>
                   <span>{isMatchEndingNext ? t('seeResultsBtn') : t('nextTurnBtn')}</span>
                   <ArrowRight size={17} />
                 </button>
+              </div>
+            ) : (
+              <div style={{ marginTop: 14, textAlign: 'right', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
+                {t('waitingHostNext')}
               </div>
             )}
           </>
