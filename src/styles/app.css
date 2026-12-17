@@ -1,10 +1,11 @@
 .app-shell {
   position: relative;
+  width: 100%;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
   padding-bottom: env(safe-area-inset-bottom, 16px);
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .app-shell::before,
@@ -1276,6 +1277,7 @@
 @media (hover: none), (pointer: coarse) {
   .timeline-scroll {
     -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
     scroll-snap-type: x proximity;
   }
   .timeline-slot.inner-slot.collapsible {
@@ -2153,18 +2155,12 @@ a:focus-visible {
   white-space: nowrap;
 }
 
-html,
-body {
-  overscroll-behavior-y: none;
-}
-
 button,
 a,
 .seg-option,
 .mode-card,
 .pack-card-btn,
 .timeline-slot {
-  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -2175,66 +2171,88 @@ a,
     font-size: 16px !important;
   }
   .page-container {
-    padding: 12px max(10px, env(safe-area-inset-right, 0px)) calc(26px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+    padding: 10px max(10px, env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
   }
   .panel {
-    padding: 16px 13px;
+    padding: 14px 12px;
+    border-radius: 16px;
+  }
+  .stage-card {
+    padding: 13px 10px;
     border-radius: 18px;
   }
   .panel-header {
-    gap: 9px;
-    margin-bottom: 14px;
+    gap: 8px;
+    margin-bottom: 12px;
   }
   .panel-header h2 {
-    font-size: 1.15rem;
+    font-size: 1.12rem;
   }
   .hero-panel {
-    padding: 20px 14px;
-    gap: 16px;
-    margin-bottom: 18px;
+    padding: 18px 14px;
+    gap: 14px;
+    margin-bottom: 16px;
+    border-radius: 20px;
+    justify-items: center;
   }
   .hero-title {
-    font-size: clamp(1.6rem, 7.2vw, 2.05rem);
+    font-size: clamp(1.5rem, 6.8vw, 1.95rem);
   }
   .hero-sub {
-    font-size: 0.92rem;
+    font-size: 0.9rem;
   }
   .hero-vinyl-stack {
-    width: 158px;
-    height: 158px;
+    width: 148px;
+    height: 148px;
   }
   .hero-vinyl-disc {
-    width: 146px;
-    height: 146px;
+    width: 136px;
+    height: 136px;
   }
   .hero-vinyl-label {
-    width: 68px;
-    height: 68px;
-    padding: 9px 4px;
+    width: 64px;
+    height: 64px;
+    padding: 8px 4px;
   }
   .hero-vinyl-brand {
-    font-size: 0.42rem;
+    font-size: 0.4rem;
   }
   .hero-vinyl-years {
-    font-size: 0.49rem;
+    font-size: 0.47rem;
+  }
+  .section-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    margin-bottom: 10px;
+  }
+  .section-head h2 {
+    font-size: 1.15rem;
+  }
+  .section-head span {
+    font-size: 0.82rem;
   }
   .modes-grid {
-    gap: 11px;
-    margin-bottom: 20px;
+    gap: 10px;
+    margin-bottom: 18px;
   }
   .mode-card {
-    padding: 16px 15px;
+    padding: 15px 14px;
+    border-radius: 18px;
   }
   .packs-grid {
-    gap: 10px;
+    gap: 8px;
   }
   .pack-card {
-    padding: 12px 11px;
+    padding: 11px 10px;
   }
   .pack-card-meta {
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
+  }
+  .room-code-box {
+    padding: 14px 12px;
   }
   .segmented-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2242,11 +2260,11 @@ a,
   }
   .seg-option {
     padding: 10px 9px;
-    min-height: 48px;
+    min-height: 46px;
     min-width: 0;
   }
   .seg-title {
-    font-size: 0.85rem;
+    font-size: 0.84rem;
   }
   .seg-desc {
     display: flex;
@@ -2260,33 +2278,43 @@ a,
     display: none;
   }
   .score-chip {
-    min-width: 108px;
-    padding: 7px 10px;
+    min-width: 104px;
+    padding: 7px 9px;
   }
   .vinyl-deck {
-    padding: 14px 12px;
-    gap: 14px;
+    padding: 13px 10px;
+    gap: 12px;
   }
   .vinyl-controls {
     width: 100%;
     align-items: center;
   }
   .turntable-stage {
-    width: 138px;
-    height: 138px;
+    width: 132px;
+    height: 132px;
   }
   .turntable-btn {
-    width: 106px;
-    height: 106px;
+    width: 102px;
+    height: 102px;
   }
   .radial-ring {
-    width: 130px;
-    height: 130px;
+    width: 124px;
+    height: 124px;
+  }
+  .timeline-wrapper {
+    margin-top: 10px;
   }
   .song-card {
-    width: 112px;
-    min-height: 134px;
-    padding: 10px 8px 8px;
+    width: 108px;
+    min-height: 130px;
+    padding: 10px 7px 8px;
+  }
+  .reveal-panel {
+    padding: 14px 12px;
+    gap: 12px;
+  }
+  .reveal-links {
+    justify-content: center;
   }
   .lock-action-bar {
     flex-direction: column;
@@ -2298,11 +2326,11 @@ a,
   }
   .lock-action-bar .btn {
     width: 100%;
-    min-height: 48px;
+    min-height: 46px;
     justify-content: center;
   }
   .handoff-stage {
-    padding: 22px 14px;
+    padding: 20px 12px;
   }
   .btn-handoff {
     width: 100%;
@@ -2313,8 +2341,8 @@ a,
     align-items: stretch;
   }
   .reveal-art-wrap {
-    width: 132px;
-    height: 132px;
+    width: 126px;
+    height: 126px;
   }
   .float-badge {
     top: -12px;
@@ -2322,15 +2350,15 @@ a,
     padding: 5px 12px;
   }
   .modal-card {
-    padding: 18px 14px;
+    padding: 16px 13px;
     border-radius: 18px;
   }
   .decade-bar-label {
-    width: 96px;
-    font-size: 0.76rem;
+    width: 92px;
+    font-size: 0.75rem;
   }
   .decade-bar-count {
-    width: 62px;
+    width: 60px;
     font-size: 0.72rem;
   }
   .keyboard-hint,
@@ -2339,6 +2367,15 @@ a,
   }
   .hero-stats-row {
     justify-content: center;
+  }
+}
+
+@media (max-width: 360px) {
+  .packs-grid {
+    grid-template-columns: 1fr;
+  }
+  .segmented-grid {
+    grid-template-columns: 1fr;
   }
 }
 
