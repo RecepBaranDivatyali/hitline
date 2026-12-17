@@ -674,7 +674,7 @@ export function GamePlayScreen({
               );
             })}
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: 2 }}>
+          <div className="peek-timeline-hint">
             {t('peekTimelineHint')}
           </div>
         </div>
@@ -778,7 +778,7 @@ export function GamePlayScreen({
             />
 
             {canControlActive && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+              <div className="token-actions-row">
                 {game.ruleset === 'classic' && (
                   <>
                     <button
@@ -850,21 +850,12 @@ export function GamePlayScreen({
               </div>
             )}
 
-            <div
-              style={{
-                marginTop: 14,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: 8,
-              }}
-            >
+            <div className="timeline-header-row">
               <strong style={{ fontSize: '0.94rem' }}>
                 {t('timelineTitle', { name: activePlayer.name })}
               </strong>
               {canControlActive && (
-                <span style={{ fontSize: '0.84rem', color: 'var(--gold)' }}>
+                <span className="timeline-select-hint">
                   {t('selectSlotPrompt')}
                 </span>
               )}
