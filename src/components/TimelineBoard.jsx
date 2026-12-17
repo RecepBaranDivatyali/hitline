@@ -152,8 +152,10 @@ export const TimelineBoard = forwardRef(function TimelineBoard(
     [timeline, t]
   );
 
-  // Zero-lag GPU-accelerated drag: updates ghost via direct DOM transform,
-  // caches card midpoints once at drag start, and only triggers React state when hoverSlot changes!
+  // Zero-lag GPU-accelerated drag with:
+  // 1) Drop-zone Y threshold (no slot opens while card is still up by the deck)
+  // 2) Hysteresis against live neighbor card rects (no jitter / premature jump when cards part)
+  // 3) Dropping outside timeline (e.g. back on the deck) returns card to deck (selectedSlot = null)
   const startDrag = useCallback(
     (e) => {
       if (!interactive) return;
@@ -162,28 +164,14 @@ export const TimelineBoard = forwardRef(function TimelineBoard(
       onDragChange?.(true);
 
       const scrollEl = scrollRef.current;
-      const scrollRect = scrollEl ? scrollEl.getBoundingClientRect() : null;
-      const initialScrollLeft = scrollEl ? scrollEl.scrollLeft : 0;
 
-      // Measure card midpoints ONCE at drag start (avoids layout thrash on every pointermove)
-      const baseMidpoints = [];
-      for (let i = 0; i < timeline.length; i += 1) {
-        const el = cardRefs.current[i];
-        if (!el) continue;
-        const rect = el.getBoundingClientRect();
-        baseMidpoints.push({ idx: i, midX: rect.left + rect.width * 0.45 + initialScrollLeft });
-      }
+      const isOverTimeline = (clientY) => {
+        if (!scrollEl) return true;
+        const rect = scrollEl.getBoundingClientRect();
+        return clientY >= rect.top - 28 && clientY <= rect.bottom + 56;
+      };
 
-      const resolveSlot = (clientX) => {
-        const currentScrollLeft = scrollEl ? scrollEl.scrollLeft : 0;
-        const docX = clientX + currentScrollLeft;
-        let candidate = timeline.length;
-        for (let i = 0; i < baseMidpoints.length; i += 1) {
-          if (docX < baseMidpoints[i].midX) {
-            candidate = baseMidpoints[i].idx;
-            break;
-          }
-        }
+      const pickNearestValid = (candidate) => {
         if (!disabledSlots.includes(candidate)) return candidate;
         let best = null;
         let bestDist = Infinity;
@@ -198,6 +186,40 @@ export const TimelineBoard = forwardRef(function TimelineBoard(
         return best;
       };
 
+      const resolveSlot = (clientX, clientY, currentSlot) => {
+        if (!isOverTimeline(clientY)) return null;
+
+        // Hysteresis: if already hovering a slot k, stay in k until pointer clearly crosses
+        // past the left neighbor (k-1) or right neighbor (k) live bounding rect.
+        if (currentSlot !== null && currentSlot !== undefined) {
+          const leftCard = currentSlot > 0 ? cardRefs.current[currentSlot - 1] : null;
+          const rightCard = currentSlot < timeline.length ? cardRefs.current[currentSlot] : null;
+          const leftThreshold = leftCard
+            ? leftCard.getBoundingClientRect().left + leftCard.getBoundingClientRect().width * 0.32
+            : -Infinity;
+          const rightThreshold = rightCard
+            ? rightCard.getBoundingClientRect().left + rightCard.getBoundingClientRect().width * 0.68
+            : Infinity;
+
+          if (clientX >= leftThreshold && clientX <= rightThreshold) {
+            return currentSlot;
+          }
+        }
+
+        // Compute slot from live card positions
+        let candidate = timeline.length;
+        for (let i = 0; i < timeline.length; i += 1) {
+          const el = cardRefs.current[i];
+          if (!el) continue;
+          const rect = el.getBoundingClientRect();
+          if (clientX < rect.left + rect.width * 0.5) {
+            candidate = i;
+            break;
+          }
+        }
+        return pickNearestValid(candidate);
+      };
+
       const positionGhost = (x, y) => {
         const ghost = dragGhostRef.current;
         if (ghost) {
@@ -205,17 +227,25 @@ export const TimelineBoard = forwardRef(function TimelineBoard(
         }
       };
 
-      const initialSlot = resolveSlot(e.clientX);
+      const updateRangeBadge = (slot) => {
+        if (!dragRangeRef.current) return;
+        if (slot === null) {
+          dragRangeRef.current.textContent = '';
+          dragRangeRef.current.style.display = 'none';
+        } else {
+          dragRangeRef.current.textContent = getSlotLabel(slot);
+          dragRangeRef.current.style.display = '';
+        }
+      };
+
+      const initialSlot = resolveSlot(e.clientX, e.clientY, null);
       dragSlotRef.current = initialSlot;
       setIsDragging(true);
       setHoverSlot(initialSlot);
 
-      // Position ghost immediately on next frame once mounted
       requestAnimationFrame(() => {
         positionGhost(e.clientX, e.clientY);
-        if (dragRangeRef.current && initialSlot !== null) {
-          dragRangeRef.current.textContent = getSlotLabel(initialSlot);
-        }
+        updateRangeBadge(initialSlot);
       });
 
       let rafPending = false;
@@ -234,20 +264,19 @@ export const TimelineBoard = forwardRef(function TimelineBoard(
           if (!isDraggingRef.current) return;
           positionGhost(lastX, lastY);
 
-          if (scrollEl && scrollRect && scrollEl.scrollWidth > scrollEl.clientWidth + 4) {
+          if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 4 && isOverTimeline(lastY)) {
+            const sRect = scrollEl.getBoundingClientRect();
             const edge = 44;
-            if (lastX < scrollRect.left + edge) scrollEl.scrollLeft -= 12;
-            else if (lastX > scrollRect.right - edge) scrollEl.scrollLeft += 12;
+            if (lastX < sRect.left + edge) scrollEl.scrollLeft -= 12;
+            else if (lastX > sRect.right - edge) scrollEl.scrollLeft += 12;
           }
 
-          const nextSlot = resolveSlot(lastX);
-          if (nextSlot !== dragSlotRef.current && nextSlot !== null) {
+          const nextSlot = resolveSlot(lastX, lastY, dragSlotRef.current);
+          if (nextSlot !== dragSlotRef.current) {
             dragSlotRef.current = nextSlot;
             setHoverSlot(nextSlot);
-            if (dragRangeRef.current) {
-              dragRangeRef.current.textContent = getSlotLabel(nextSlot);
-            }
-            sfx.click();
+            updateRangeBadge(nextSlot);
+            if (nextSlot !== null) sfx.click();
           }
         });
       };
@@ -263,7 +292,10 @@ export const TimelineBoard = forwardRef(function TimelineBoard(
         setIsDragging(false);
         setHoverSlot(null);
         onDragChange?.(false);
-        if (finalSlot !== null && !disabledSlots.includes(finalSlot)) {
+        if (finalSlot === null) {
+          // Dropped outside timeline (e.g. back on the deck) -> return card to deck
+          onSelectSlot?.(null);
+        } else if (!disabledSlots.includes(finalSlot)) {
           onSelectSlot?.(finalSlot);
         }
       };
