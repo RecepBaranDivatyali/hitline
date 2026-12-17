@@ -100,7 +100,7 @@ export function OnlineLobbyScreen({
       <div className="panel">
         <div className="panel-header" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button type="button" className="icon-pill" onClick={onLeaveRoom}>
+            <button type="button" className="icon-pill" style={{ whiteSpace: 'nowrap' }} onClick={onLeaveRoom}>
               <LogOut size={15} />
               <span>{t('leaveRoom')}</span>
             </button>

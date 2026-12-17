@@ -76,24 +76,55 @@ export function VinylPlayer({
 
   if (hostOnlyMuted) {
     if (compact) return null;
+    const showTopCardHostMuted = canDragCard && !cardPlaced && !isDraggingCard;
     return (
       <div className="vinyl-deck">
-        <div className="turntable-stage">
-          <div className="turntable-halo playing" />
-          <div className="vinyl-ripple r1" />
-          <div className="vinyl-ripple r2" />
-          <div className="turntable-btn spinning">
-            <div className="vinyl-sheen" />
-            <div className="turntable-center">
-              <Volume2 size={20} />
+        {canDragCard ? (
+          <div className="deck-stack-stage">
+            <div className={`deck-next-card ${!showTopCardHostMuted ? 'revealed' : ''}`} aria-hidden="true">
+              <span className="deck-next-strip" />
+              <Disc3 size={18} style={{ opacity: 0.45 }} />
+              <span className="mono deck-next-label">
+                {lang === 'tr' ? 'SONRAKİ TUR' : 'NEXT TURN'}
+              </span>
+            </div>
+
+            {showTopCardHostMuted && (
+              <div
+                role="button"
+                tabIndex={0}
+                className="deck-top-card is-playing"
+                onPointerDown={onDragCardStart}
+                aria-label={lang === 'tr' ? 'Gizemli kartı zaman çizelgesine sürükle' : 'Drag mystery card to timeline'}
+              >
+                <span className="vinyl-mystery-strip" />
+                <div className="vinyl-mystery-top">
+                  <GripVertical size={12} style={{ opacity: 0.7 }} />
+                  <span className="mono">{lang === 'tr' ? 'SÜRÜKLE' : 'DRAG'}</span>
+                </div>
+                <Disc3 size={24} className="ghost-disc-spin" />
+                <span className="mono vinyl-mystery-q">????</span>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="turntable-stage">
+            <div className="turntable-halo playing" />
+            <div className="vinyl-ripple r1" />
+            <div className="vinyl-ripple r2" />
+            <div className="turntable-btn spinning">
+              <div className="vinyl-sheen" />
+              <div className="turntable-center">
+                <Volume2 size={20} />
+              </div>
+            </div>
+            <div className="tonearm engaged" aria-hidden="true">
+              <div className="tonearm-pivot" />
+              <div className="tonearm-arm" />
+              <div className="tonearm-head" />
             </div>
           </div>
-          <div className="tonearm engaged" aria-hidden="true">
-            <div className="tonearm-pivot" />
-            <div className="tonearm-arm" />
-            <div className="tonearm-head" />
-          </div>
-        </div>
+        )}
         <div className="vinyl-controls">
           <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>{t('listeningTitle')}</div>
           <div style={{ color: 'var(--sky)', fontSize: '0.92rem', fontWeight: 600 }}>

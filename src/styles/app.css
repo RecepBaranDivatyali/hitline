@@ -1597,7 +1597,11 @@
 }
 
 .timeline-track-inner.fan-deck .song-card.newly-won {
-  z-index: 29;
+  z-index: var(--card-z, 2);
+}
+
+.timeline-track-inner.fan-deck .song-card.newly-won + .song-card {
+  margin-left: 8px;
 }
 
 .song-card-head {

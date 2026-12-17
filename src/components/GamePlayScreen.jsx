@@ -484,15 +484,23 @@ export function GamePlayScreen({
     }
   };
 
+  const safeSelectedSlot =
+    selectedSlot !== null &&
+    activePlayer &&
+    selectedSlot >= 0 &&
+    selectedSlot <= (activePlayer.timeline?.length || 0)
+      ? selectedSlot
+      : null;
+
   const getSelectedRangeLabel = () => {
-    if (selectedSlot === null || !activePlayer) return '';
-    const tl = activePlayer.timeline;
+    if (safeSelectedSlot === null || !activePlayer) return '';
+    const tl = activePlayer.timeline || [];
     if (!tl.length) return '?';
-    if (selectedSlot === 0) return t('placingRangeBefore', { year: tl[0].year });
-    if (selectedSlot === tl.length) return t('placingRangeAfter', { year: tl[tl.length - 1].year });
+    if (safeSelectedSlot === 0) return t('placingRangeBefore', { year: tl[0].year });
+    if (safeSelectedSlot === tl.length) return t('placingRangeAfter', { year: tl[tl.length - 1].year });
     return t('placingRangeBetween', {
-      left: tl[selectedSlot - 1].year,
-      right: tl[selectedSlot].year,
+      left: tl[safeSelectedSlot - 1].year,
+      right: tl[safeSelectedSlot].year,
     });
   };
 
@@ -974,7 +982,7 @@ export function GamePlayScreen({
                             setPartyChallengerId((prev) => (prev === opp.id ? '' : opp.id));
                           }}
                         >
-                          <span className="score-dot" style={{ background: opp.color }} />
+                          <span className="score-dot" style={{ background: opp.color, border: '1.5px solid rgba(255,255,255,0.75)' }} />
                           <span>
                             {opp.name} ({opp.tokens} 🪙)
                           </span>

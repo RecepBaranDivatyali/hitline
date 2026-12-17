@@ -145,8 +145,8 @@ export const TimelineBoard = forwardRef(function TimelineBoard(
   const getSlotLabel = useCallback(
     (idx) => {
       if (timeline.length === 0) return '?';
-      if (idx === 0) return t('slotBefore', { year: timeline[0].year });
-      if (idx === timeline.length) return t('slotAfter', { year: timeline[timeline.length - 1].year });
+      if (idx <= 0) return t('slotBefore', { year: timeline[0].year });
+      if (idx >= timeline.length) return t('slotAfter', { year: timeline[timeline.length - 1].year });
       return t('slotBetween', { left: timeline[idx - 1].year, right: timeline[idx].year });
     },
     [timeline, t]
