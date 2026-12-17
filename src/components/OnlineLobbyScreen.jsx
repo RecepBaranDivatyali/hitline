@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { ArrowLeft, Check, Copy, LogOut, Play, UserX, Volume2, Wifi } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
-import { wakeServer } from '../lib/api.js';
+import { getServerUrl, wakeServer } from '../lib/api.js';
+import { isNativePlatform } from '../lib/native.js';
 import { copyText } from '../lib/clipboard.js';
 import { PLAYER_COLORS } from '../lib/storage.js';
 import { PackFilterControls } from './PackFilterControls.jsx';
@@ -35,11 +36,12 @@ export function OnlineLobbyScreen({
 
   useEffect(() => {
     let active = true;
+    const ctrl = new AbortController();
     const wakeTimer = setTimeout(() => {
       if (active) setServerStatus((prev) => (prev === 'checking' ? 'waking' : prev));
     }, 3000);
 
-    wakeServer({ maxWaitMs: 90000 })
+    wakeServer({ maxWaitMs: 90000, signal: ctrl.signal })
       .then((res) => {
         if (!active) return;
         setSongCount(res.songs || 0);
@@ -53,16 +55,18 @@ export function OnlineLobbyScreen({
 
     return () => {
       active = false;
+      ctrl.abort();
       clearTimeout(wakeTimer);
     };
   }, []);
 
   const inviteBaseUrl = (() => {
     if (typeof window === 'undefined') return '';
+    if (isNativePlatform()) return getServerUrl();
     const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
     if (isLocalHost && lanUrl) return lanUrl;
     if (/^https?:/.test(window.location.protocol)) return window.location.origin;
-    return lanUrl || '';
+    return getServerUrl();
   })();
 
   const inviteUrl = roomState?.code ? `${inviteBaseUrl}/?room=${roomState.code}` : '';
@@ -227,7 +231,7 @@ export function OnlineLobbyScreen({
             {settings.ruleset === 'classic' && (
               <div className="field-group" style={{ marginBottom: 0 }}>
                 <label className="field-label">{t('challengeTimerLabel')}</label>
-                <div className="segmented-grid">
+                <div className="segmented-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(104px, 1fr))' }}>
                   {[
                     [15, t('timer15')],
                     [20, t('timer20')],

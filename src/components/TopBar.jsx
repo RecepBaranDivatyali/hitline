@@ -21,7 +21,7 @@ export function TopBar({ showHome, sfxMuted, onToggleSfx, onOpenRules, onGoHome 
           </button>
         )}
 
-        <button type="button" className="icon-pill" onClick={onOpenRules}>
+        <button type="button" className="icon-pill" onClick={onOpenRules} title={t('rules')} aria-label={t('rules')}>
           <BookOpen size={15} />
           <span className="hide-xs">{t('rules')}</span>
         </button>

@@ -2316,6 +2316,11 @@ a,
     width: 132px;
     height: 132px;
   }
+  .float-badge {
+    top: -12px;
+    font-size: 0.85rem;
+    padding: 5px 12px;
+  }
   .modal-card {
     padding: 18px 14px;
     border-radius: 18px;

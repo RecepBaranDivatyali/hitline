@@ -558,6 +558,9 @@ function HitLineApp() {
             }}
             onKickPlayer={(targetId) => dispatchRoomAction('kick', { targetId })}
             onLeaveRoom={() => {
+              if (roomSession) {
+                sendRoomAction({ ...roomSession, type: 'leave' }).catch(() => {});
+              }
               setRoomSession(null);
               setRoomView(null);
               saveRoomSession(null);
@@ -601,7 +604,7 @@ function HitLineApp() {
 
       {leaveConfirmOpen && (
         <div className="modal-backdrop" onClick={() => setLeaveConfirmOpen(false)}>
-          <div className="modal-card" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-card" role="dialog" aria-modal="true" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
             <h2 className="display" style={{ margin: '0 0 8px', color: 'var(--gold)' }}>
               {t('leaveModalTitle')}
             </h2>

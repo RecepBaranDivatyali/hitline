@@ -158,6 +158,31 @@ test('multiplayer room lifecycle, SSE anti-cheat, and turn resolution', async ()
       assert.ok(!blockedIds.includes(id), `Expected fresh song in new room, got recent ${id}`);
     }
     assert.ok(join2.data.playerId);
+
+    // Lobby leave removes player, transfers host, and deletes room when empty
+    const room3 = await reqJson(baseUrl, '/api/rooms', 'POST', { name: 'LeaveHost' });
+    const join3 = await reqJson(baseUrl, `/api/rooms/${room3.data.code}/join`, 'POST', { name: 'LeaveGuest' });
+    const hostLeave = await reqJson(baseUrl, `/api/rooms/${room3.data.code}/action`, 'POST', {
+      playerId: room3.data.playerId,
+      token: room3.data.token,
+      type: 'leave',
+    });
+    assert.equal(hostLeave.status, 200);
+    const guestRejoin = await reqJson(baseUrl, `/api/rooms/${room3.data.code}/join`, 'POST', {
+      playerId: join3.data.playerId,
+      token: join3.data.token,
+    });
+    assert.equal(guestRejoin.data.state.hostId, join3.data.playerId);
+    assert.equal(guestRejoin.data.state.lobbyPlayers.length, 1);
+
+    const guestLeave = await reqJson(baseUrl, `/api/rooms/${room3.data.code}/action`, 'POST', {
+      playerId: join3.data.playerId,
+      token: join3.data.token,
+      type: 'leave',
+    });
+    assert.equal(guestLeave.status, 200);
+    const afterEmpty = await reqJson(baseUrl, `/api/rooms/${room3.data.code}/join`, 'POST', { name: 'Late' });
+    assert.equal(afterEmpty.status, 404);
   } finally {
     abortCtrl.abort();
     await new Promise((resolve) => server.close(resolve));

@@ -363,6 +363,11 @@ export function createHitLineServer({
         rooms.delete(code);
       }
     }
+    for (const [id, entry] of itunesCache.entries()) {
+      if (now - entry.ts > ITUNES_CACHE_TTL_MS) {
+        itunesCache.delete(id);
+      }
+    }
   }, 10 * 60 * 1000);
   cleanupTimer.unref?.();
 
@@ -378,7 +383,8 @@ export function createHitLineServer({
 
     try {
       if (req.method === 'GET' && pathname === '/api/ping') {
-        const lanIp = getLanIp();
+        const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER);
+        const lanIp = isProd ? null : getLanIp();
         const addrPort = server.address()?.port || Number(process.env.PORT) || 3000;
         const lanUrl = lanIp ? `http://${lanIp}:${addrPort}` : null;
         sendJson(res, 200, {
@@ -599,6 +605,28 @@ export function createHitLineServer({
           const body = await readJsonBody(req);
           authenticateMember(room, body.playerId, body.token);
           const type = String(body.type || '');
+
+          if (type === 'leave') {
+            if (!room.game || room.game.phase === 'finished') {
+              room.lobbyPlayers = room.lobbyPlayers.filter((p) => p.id !== body.playerId);
+              const leavingClients = room.clients.get(body.playerId);
+              if (leavingClients) {
+                for (const c of leavingClients) c.end();
+                room.clients.delete(body.playerId);
+              }
+              if (room.lobbyPlayers.length === 0) {
+                clearChallengeTimer(room);
+                rooms.delete(code);
+              } else {
+                if (room.hostId === body.playerId) {
+                  room.hostId = room.lobbyPlayers[0].id;
+                }
+                broadcastRoom(room);
+              }
+            }
+            sendJson(res, 200, { ok: true });
+            return;
+          }
 
           if (type === 'kick') {
             if (body.playerId !== room.hostId) {
