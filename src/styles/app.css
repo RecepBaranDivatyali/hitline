@@ -843,8 +843,8 @@
   width: 90px;
   height: 112px;
   border-radius: 13px;
-  background: linear-gradient(155deg, rgba(251, 191, 36, 0.28), rgba(24, 27, 50, 0.97) 55%, rgba(236, 72, 153, 0.24));
-  border: 1.5px solid rgba(251, 191, 36, 0.78);
+  background: linear-gradient(155deg, #2d2744 0%, #171a32 54%, #2d1b38 100%);
+  border: 1.5px solid var(--gold);
   padding: 9px 6px 8px;
   display: flex;
   flex-direction: column;
@@ -855,7 +855,7 @@
   user-select: none;
   touch-action: none;
   overflow: hidden;
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.52), 0 0 20px rgba(251, 191, 36, 0.24);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.56), 0 0 18px rgba(251, 191, 36, 0.24);
   transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
@@ -1276,30 +1276,32 @@
   will-change: transform;
   transform: translate3d(-200px, -200px, 0);
   width: 92px;
-  min-height: 112px;
-  padding: 10px 8px;
-  border-radius: 14px;
-  background: linear-gradient(155deg, rgba(251, 191, 36, 0.94), rgba(236, 72, 153, 0.92));
-  border: 2px solid #fffbeb;
-  color: #0b0c16;
+  min-height: 114px;
+  padding: 10px 8px 8px;
+  border-radius: 13px;
+  background: linear-gradient(155deg, #2d2744 0%, #171a32 54%, #2d1b38 100%);
+  border: 2px solid var(--gold);
+  color: var(--gold);
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   font-weight: 800;
-  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 20px 36px rgba(0, 0, 0, 0.65), 0 0 24px rgba(251, 191, 36, 0.38);
 }
 
 .drag-floating-range {
   font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-size: 0.64rem;
   font-weight: 800;
   text-align: center;
   line-height: 1.15;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 999px;
-  background: rgba(11, 12, 22, 0.82);
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.45);
   color: var(--gold);
 }
 
@@ -1449,11 +1451,11 @@
   border-style: solid;
   border-width: 2px;
   border-color: var(--gold);
-  background: linear-gradient(155deg, rgba(251, 191, 36, 0.26), rgba(24, 27, 50, 0.97) 52%, rgba(236, 72, 153, 0.22));
+  background: linear-gradient(155deg, #2d2744 0%, #171a32 54%, #2d1b38 100%);
   transform: translateY(-22px) rotate(-2deg);
   box-shadow:
-    0 20px 34px rgba(0, 0, 0, 0.6),
-    0 0 26px rgba(251, 191, 36, 0.42);
+    0 20px 34px rgba(0, 0, 0, 0.62),
+    0 0 24px rgba(251, 191, 36, 0.4);
   touch-action: none;
   cursor: grab;
   animation: protrudePop 0.26s cubic-bezier(0.22, 1, 0.36, 1);

@@ -477,8 +477,9 @@ export const TimelineBoard = forwardRef(function TimelineBoard(
 
       {isDragging && (
         <div ref={dragGhostRef} className="drag-floating-card" aria-hidden="true">
+          <span className="vinyl-mystery-strip" />
           <Disc3 size={22} className="ghost-disc-spin" />
-          <span className="mono">????</span>
+          <span className="mono vinyl-mystery-q">????</span>
           <span ref={dragRangeRef} className="drag-floating-range" />
         </div>
       )}
