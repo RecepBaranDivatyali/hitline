@@ -1093,10 +1093,95 @@
   width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 10px 4px 12px;
+  padding: 34px 4px 16px;
   scroll-behavior: smooth;
   scrollbar-width: thin;
   scrollbar-color: rgba(251, 191, 36, 0.35) transparent;
+}
+
+.mystery-drag-bar {
+  display: flex;
+  justify-content: center;
+  padding: 10px 10px 0;
+}
+
+.mystery-drag-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.2), rgba(236, 72, 153, 0.16));
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  color: var(--gold);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), 0 0 16px rgba(251, 191, 36, 0.16);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.mystery-drag-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--gold);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42), 0 0 22px rgba(251, 191, 36, 0.28);
+}
+
+.mystery-drag-card.is-dragging {
+  cursor: grabbing;
+  opacity: 0.45;
+  transform: scale(0.96);
+}
+
+.mystery-drag-card.is-placed {
+  border-color: rgba(16, 185, 129, 0.55);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(251, 191, 36, 0.14));
+}
+
+.drag-grip-icon {
+  opacity: 0.72;
+  flex-shrink: 0;
+}
+
+.mystery-drag-hint {
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 0.76rem;
+}
+
+.drag-floating-card {
+  position: fixed;
+  z-index: 999;
+  pointer-events: none;
+  transform: translate(-50%, -88%) rotate(-4deg);
+  width: 96px;
+  min-height: 118px;
+  padding: 10px 8px;
+  border-radius: 14px;
+  background: linear-gradient(155deg, rgba(251, 191, 36, 0.92), rgba(236, 72, 153, 0.9));
+  border: 2px solid #fffbeb;
+  color: #0b0c16;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-weight: 800;
+  box-shadow: 0 20px 38px rgba(0, 0, 0, 0.6), 0 0 28px rgba(251, 191, 36, 0.55);
+}
+
+.drag-floating-range {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.15;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(11, 12, 22, 0.82);
+  color: var(--gold);
 }
 
 .timeline-track-inner {
@@ -1238,6 +1323,47 @@
   box-shadow: 0 0 22px rgba(251, 191, 36, 0.28);
 }
 
+.timeline-slot.protruding-card {
+  width: 110px !important;
+  margin: 0 6px !important;
+  z-index: 28;
+  border-style: solid;
+  border-width: 2px;
+  border-color: var(--gold);
+  background: linear-gradient(155deg, rgba(251, 191, 36, 0.26), rgba(24, 27, 50, 0.97) 52%, rgba(236, 72, 153, 0.22));
+  transform: translateY(-22px) rotate(-2deg);
+  box-shadow:
+    0 20px 34px rgba(0, 0, 0, 0.6),
+    0 0 26px rgba(251, 191, 36, 0.42);
+  touch-action: none;
+  cursor: grab;
+  animation: protrudePop 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.timeline-slot.protruding-card.drag-hover {
+  transform: translateY(-26px) rotate(-3deg) scale(1.03);
+  border-color: #fffbeb;
+  box-shadow:
+    0 24px 38px rgba(0, 0, 0, 0.65),
+    0 0 32px rgba(251, 191, 36, 0.58);
+}
+
+@keyframes protrudePop {
+  from { opacity: 0.6; transform: translateY(-6px) scale(0.92); }
+  to { opacity: 1; transform: translateY(-22px) rotate(-2deg) scale(1); }
+}
+
+.protrude-top-pill {
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #0b0c16;
+  white-space: nowrap;
+}
+
 .timeline-slot.locked-active {
   border-style: solid;
   border-color: var(--sky);
@@ -1298,22 +1424,97 @@
   }
 }
 
+/* Overlapping Card-Fan Deck (fits 6-8+ cards cleanly like playing cards) */
+.timeline-track-inner.fan-deck {
+  gap: 0;
+}
+
+.timeline-track-inner.fan-deck .song-card {
+  z-index: var(--card-z, 2);
+  box-shadow: -7px 4px 16px rgba(0, 0, 0, 0.52);
+}
+
+.timeline-track-inner.fan-deck .song-card + .song-card {
+  margin-left: -42px;
+}
+
+.timeline-track-inner.fan-deck.tight-fan .song-card + .song-card {
+  margin-left: -50px;
+}
+
+.timeline-track-inner.fan-deck .timeline-slot.inner-slot.collapsible {
+  width: 18px;
+  margin-left: -46px;
+  margin-right: -12px;
+  z-index: 20;
+}
+
+.timeline-track-inner.fan-deck.tight-fan .timeline-slot.inner-slot.collapsible {
+  margin-left: -54px;
+  margin-right: -14px;
+}
+
+.timeline-track-inner.fan-deck .timeline-slot.inner-slot.collapsible:hover:not(:disabled),
+.timeline-track-inner.fan-deck .timeline-slot.inner-slot.collapsible:focus-visible:not(:disabled) {
+  width: 108px;
+  margin-left: 6px;
+  margin-right: 6px;
+  z-index: 26;
+}
+
+.timeline-track-inner.fan-deck .song-card.before-open-slot {
+  transform: rotate(-1.8deg) translateX(-4px);
+}
+
+.timeline-track-inner.fan-deck .song-card.after-open-slot {
+  margin-left: 4px;
+  transform: rotate(1.8deg) translateX(4px);
+}
+
+.timeline-track-inner.fan-deck .song-card:hover,
+.timeline-track-inner.fan-deck .song-card.is-peeking {
+  z-index: 32;
+  transform: translateY(-10px) scale(1.04);
+  border-color: rgba(251, 191, 36, 0.65);
+  box-shadow: 0 16px 30px rgba(0, 0, 0, 0.62), 0 0 18px rgba(251, 191, 36, 0.24);
+}
+
+.timeline-track-inner.fan-deck .song-card.newly-won {
+  z-index: 29;
+}
+
+.song-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.song-card-year-col {
+  min-width: 0;
+}
+
+.song-card-foot {
+  min-width: 0;
+}
+
 .song-card {
   position: relative;
   z-index: 2;
   flex: 0 0 auto;
-  width: 126px;
+  width: 124px;
   min-height: 146px;
   border-radius: 14px;
-  background: var(--bg-elevated);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(160deg, #252a4c, #181c36);
+  border: 1px solid rgba(255, 255, 255, 0.15);
   padding: 12px 9px 9px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 6px;
   overflow: hidden;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  cursor: pointer;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease, margin 0.22s ease;
 }
 
 .song-card:hover {
@@ -1342,14 +1543,14 @@
 
 .song-card.newly-won {
   border-color: var(--emerald);
-  box-shadow: 0 0 26px rgba(16, 185, 129, 0.38);
-  animation: cardLandPop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 0 28px rgba(16, 185, 129, 0.45);
+  animation: cardSettleIn 0.56s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@keyframes cardLandPop {
-  0% { transform: scale(0.84) translateY(-10px); }
-  65% { transform: scale(1.06) translateY(0); }
-  100% { transform: scale(1) translateY(0); }
+@keyframes cardSettleIn {
+  0% { transform: translateY(-28px) rotate(-2.5deg) scale(1.06); box-shadow: 0 22px 36px rgba(0, 0, 0, 0.65), 0 0 32px rgba(16, 185, 129, 0.6); }
+  55% { transform: translateY(3px) rotate(0.4deg) scale(1.01); }
+  100% { transform: translateY(0) rotate(0deg) scale(1); }
 }
 
 .ghost-card-preview {
@@ -2304,10 +2505,41 @@ a,
   .timeline-wrapper {
     margin-top: 10px;
   }
+  .timeline-scroll {
+    padding: 32px 2px 14px;
+  }
+  .mystery-drag-card {
+    max-width: 100%;
+    padding: 7px 11px;
+    gap: 6px;
+  }
+  .mystery-drag-hint {
+    font-size: 0.72rem;
+  }
   .song-card {
     width: 108px;
-    min-height: 130px;
+    min-height: 132px;
     padding: 10px 7px 8px;
+  }
+  .song-card-year {
+    font-size: 1.18rem;
+  }
+  .song-card-art {
+    width: 36px;
+    height: 36px;
+  }
+  .timeline-track-inner.fan-deck .timeline-slot.inner-slot.collapsible {
+    width: 24px;
+    margin-left: -48px;
+    margin-right: -12px;
+  }
+  .timeline-track-inner.fan-deck.tight-fan .timeline-slot.inner-slot.collapsible {
+    margin-left: -54px;
+    margin-right: -14px;
+  }
+  .timeline-slot.protruding-card {
+    width: 96px !important;
+    transform: translateY(-20px) rotate(-2deg);
   }
   .reveal-panel {
     padding: 14px 12px;
