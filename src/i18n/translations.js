@@ -246,6 +246,7 @@ export const TRANSLATIONS = {
     err_HOST_ONLY: 'Only the room host can do that.',
     err_NOT_ACTIVE_PLAYER: 'Wait for your turn!',
     err_NOT_AUTHORIZED: 'You are not allowed to perform that action.',
+    err_KICKED: 'You were removed from the room by the host.',
 
     // Game Over
     winnerTitle: '{name} Wins HitLine!',
@@ -521,6 +522,7 @@ export const TRANSLATIONS = {
     err_HOST_ONLY: 'Bu işlemi yalnızca oda kurucusu yapabilir.',
     err_NOT_ACTIVE_PLAYER: 'Sıranın sana gelmesini bekle!',
     err_NOT_AUTHORIZED: 'Bu işlem için yetkin yok.',
+    err_KICKED: 'Oda sahibi tarafından odadan çıkarıldın.',
 
     // Game Over
     winnerTitle: '{name} HitLine Şampiyonu!',

@@ -108,7 +108,7 @@ export function sendRoomAction({ code, playerId, token, type, ...rest }) {
   });
 }
 
-export function subscribeRoomEvents({ code, playerId, token, onState, onError }) {
+export function subscribeRoomEvents({ code, playerId, token, onState, onKicked, onError }) {
   const base = getServerUrl();
   const url = `${base}/api/rooms/${encodeURIComponent(code)}/events?playerId=${encodeURIComponent(
     playerId
@@ -121,6 +121,11 @@ export function subscribeRoomEvents({ code, playerId, token, onState, onError })
     } catch {
       // ignore malformed
     }
+  });
+
+  es.addEventListener('kicked', () => {
+    es.close();
+    if (onKicked) onKicked();
   });
 
   es.onerror = (err) => {

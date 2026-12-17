@@ -175,7 +175,7 @@ test('daily challenge deck is deterministic per date', () => {
     deckA.map((s) => s.id),
     deckB.map((s) => s.id)
   );
-  assert.equal(deckA.length, 11);
+  assert.equal(deckA.length, Math.min(18, SAMPLE_CATALOG.length));
   assert.notDeepEqual(
     deckA.map((s) => s.id),
     deckC.map((s) => s.id)

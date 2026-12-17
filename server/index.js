@@ -290,6 +290,7 @@ export function createHitLineServer({
       for (const country of ['US', 'TR']) {
         const apiRes = await fetch(`https://itunes.apple.com/lookup?id=${id}&entity=song&country=${country}`, {
           headers: { 'User-Agent': 'HitLineServer/1.0' },
+          signal: AbortSignal.timeout(6000),
         });
         if (!apiRes.ok) {
           if (country === 'TR') {
@@ -639,7 +640,14 @@ export function createHitLineServer({
             room.lobbyPlayers = room.lobbyPlayers.filter((p) => p.id !== targetId);
             const targetClients = room.clients.get(targetId);
             if (targetClients) {
-              for (const c of targetClients) c.end();
+              for (const c of targetClients) {
+                try {
+                  c.write('event: kicked\ndata: {}\n\n');
+                } catch {
+                  // ignore
+                }
+                c.end();
+              }
               room.clients.delete(targetId);
             }
             broadcastRoom(room);

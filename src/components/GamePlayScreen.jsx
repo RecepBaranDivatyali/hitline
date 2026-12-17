@@ -180,11 +180,13 @@ export function GamePlayScreen({
     stopAudio: audio.stop,
   };
 
-  // Reset selectedSlot if track swaps or active timeline grows (Skip / Swap Broken / Buy Card)
+  // Reset selectedSlot & typed bonus inputs if track swaps or active timeline grows (Skip / Swap Broken / Buy Card)
   const activeTimelineKey = (activePlayer?.timeline || []).map((c) => c.id).join(',');
   useEffect(() => {
     if (game.phase === 'listening') {
       setSelectedSlot(null);
+      setGuessArtist('');
+      setGuessTitle('');
       if (prevTimelineIdsRef.current && prevTimelineIdsRef.current !== activeTimelineKey) {
         const prevSet = new Set(prevTimelineIdsRef.current.split(',').filter(Boolean));
         const added = (activePlayer?.timeline || []).find((c) => !prevSet.has(c.id));

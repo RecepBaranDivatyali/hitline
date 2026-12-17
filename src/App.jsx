@@ -159,12 +159,18 @@ function HitLineApp() {
         setRoomView(view);
         setOnlineError('');
       },
+      onKicked: () => {
+        setRoomSession(null);
+        setRoomView(null);
+        saveRoomSession(null);
+        setOnlineError(t('err_KICKED'));
+      },
       onError: () => {
         // EventSource reconnects automatically
       },
     });
     return unsub;
-  }, [roomSession]);
+  }, [roomSession, t]);
 
   // Record online played songs into device localStorage so cross-room & local matches avoid repeats
   useEffect(() => {

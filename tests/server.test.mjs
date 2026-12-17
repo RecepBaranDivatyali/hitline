@@ -183,6 +183,33 @@ test('multiplayer room lifecycle, SSE anti-cheat, and turn resolution', async ()
     assert.equal(guestLeave.status, 200);
     const afterEmpty = await reqJson(baseUrl, `/api/rooms/${room3.data.code}/join`, 'POST', { name: 'Late' });
     assert.equal(afterEmpty.status, 404);
+
+    // Kicking a connected guest sends SSE `event: kicked` before closing their stream
+    const room4 = await reqJson(baseUrl, '/api/rooms', 'POST', { name: 'KickHost' });
+    const join4 = await reqJson(baseUrl, `/api/rooms/${room4.data.code}/join`, 'POST', { name: 'KickTarget' });
+    const sseKickRes = await fetch(
+      `${baseUrl}/api/rooms/${room4.data.code}/events?playerId=${join4.data.playerId}&token=${join4.data.token}`,
+      { signal: abortCtrl.signal }
+    );
+    assert.equal(sseKickRes.status, 200);
+    const kickReader = sseKickRes.body.getReader();
+    const kickDecoder = new TextDecoder();
+    await kickReader.read(); // initial state event
+
+    const kickRes = await reqJson(baseUrl, `/api/rooms/${room4.data.code}/action`, 'POST', {
+      playerId: room4.data.playerId,
+      token: room4.data.token,
+      type: 'kick',
+      targetId: join4.data.playerId,
+    });
+    assert.equal(kickRes.status, 200);
+    let kickedChunk = '';
+    for (let i = 0; i < 4; i += 1) {
+      const { value, done } = await kickReader.read();
+      if (value) kickedChunk += kickDecoder.decode(value, { stream: true });
+      if (kickedChunk.includes('event: kicked') || done) break;
+    }
+    assert.ok(kickedChunk.includes('event: kicked'), `Expected SSE kicked event, got: ${kickedChunk}`);
   } finally {
     abortCtrl.abort();
     await new Promise((resolve) => server.close(resolve));

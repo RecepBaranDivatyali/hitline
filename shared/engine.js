@@ -270,12 +270,12 @@ export function buildDailyDeck(catalog, dateStr = getDailyChallengeKey()) {
     }
   }
 
-  // Top up to 11 cards (1 anchor + 10 daily tracks)
+  // Top up to 18 deterministic cards (1 anchor + 10 daily tracks + 7 reserve tracks for Skip/Buy/Swap)
   const remainder = shuffleArray(
     catalog.filter((s) => !usedIds.has(s.id)),
     rng
   );
-  while (picked.length < 11 && remainder.length) {
+  while (picked.length < 18 && remainder.length) {
     picked.push(remainder.shift());
   }
 
