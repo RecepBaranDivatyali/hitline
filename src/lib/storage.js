@@ -61,6 +61,10 @@ export const PLAYER_COLORS = [
   '#f97316',
   '#22d3ee',
   '#f43f5e',
+  '#84cc16',
+  '#6366f1',
+  '#14b8a6',
+  '#eab308',
 ];
 
 const RECENT_SONGS_KEY = 'hitline_recent_songs_v1';

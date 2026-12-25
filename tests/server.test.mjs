@@ -326,6 +326,28 @@ test('multiplayer room lifecycle, SSE anti-cheat, and turn resolution', async ()
     assert.equal(midKick.status, 200);
     assert.ok(!midKick.data.state.game.players.some((p) => p.id === g5a.playerId));
     assert.equal(midKick.data.state.game.phase, 'listening');
+
+    // Unlimited room capacity: 12+ players can join a room and late-join mid-match without an 8-player cap
+    const bigRoom = await reqJson(baseUrl, '/api/rooms', 'POST', { name: 'BigHost' });
+    for (let i = 2; i <= 11; i += 1) {
+      const jr = await reqJson(baseUrl, `/api/rooms/${bigRoom.data.code}/join`, 'POST', {
+        name: `PartyGuest${i}`,
+      });
+      assert.equal(jr.status, 200);
+    }
+    const bigStart = await reqJson(baseUrl, `/api/rooms/${bigRoom.data.code}/start`, 'POST', {
+      playerId: bigRoom.data.playerId,
+      token: bigRoom.data.token,
+    });
+    assert.equal(bigStart.status, 200);
+    assert.equal(bigStart.data.state.game.players.length, 11);
+
+    const guest12 = await reqJson(baseUrl, `/api/rooms/${bigRoom.data.code}/join`, 'POST', {
+      name: 'PartyGuest12',
+    });
+    assert.equal(guest12.status, 200);
+    assert.equal(guest12.data.lateJoined, true);
+    assert.equal(guest12.data.state.game.players.length, 12);
   } finally {
     abortCtrl.abort();
     await new Promise((resolve) => server.close(resolve));

@@ -1,7 +1,6 @@
 import { evaluateArtistTitleGuess } from './fuzzy.js';
 
 export const MAX_TOKENS = 5;
-export const MAX_PLAYERS = 8;
 
 export const PACKS = [
   {
@@ -372,8 +371,11 @@ export function createMatchState({
     }
   }
 
+  const fallbackPool = [...pool];
   const normalizedPlayers = players.map((p, idx) => {
-    const anchor = pool.shift();
+    const anchor =
+      pool.shift() ||
+      (fallbackPool.length ? { ...fallbackPool[idx % fallbackPool.length] } : null);
     return {
       id: p.id || `p-${idx + 1}`,
       name: String(p.name || `Player ${idx + 1}`).trim(),
@@ -840,9 +842,6 @@ export function forceSkipTurn(state) {
 export function addPlayerMidMatch(state, player, startingTokens = 2) {
   if (state.phase === 'finished') {
     throw new EngineError('INVALID_PHASE', 'Match already finished.');
-  }
-  if (state.players.length >= MAX_PLAYERS) {
-    throw new EngineError('ROOM_FULL', 'Room is full (max 8 players).');
   }
 
   const existingCounts = state.players.map((p) => p.timeline.length).filter((n) => n > 0);

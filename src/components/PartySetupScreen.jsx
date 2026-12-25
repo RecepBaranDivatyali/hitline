@@ -31,7 +31,6 @@ export function PartySetupScreen({ catalogs = {}, onEnsurePack, onBack, onStart 
   }, [defaultPrefix]);
 
   const addPlayer = () => {
-    if (players.length >= 8) return;
     sfx.click();
     const idx = players.length;
     setPlayers([
@@ -78,12 +77,10 @@ export function PartySetupScreen({ catalogs = {}, onEnsurePack, onBack, onStart 
   };
 
   const handleStart = () => {
-    const cleaned = players
-      .map((p, i) => ({
-        ...p,
-        name: p.name.trim() || `${defaultPrefix} ${i + 1}`,
-      }))
-      .slice(0, 8);
+    const cleaned = players.map((p, i) => ({
+      ...p,
+      name: p.name.trim() || `${defaultPrefix} ${i + 1}`,
+    }));
     if (cleaned.length < 2) {
       setError(t('needTwoPlayers'));
       return;
@@ -144,12 +141,10 @@ export function PartySetupScreen({ catalogs = {}, onEnsurePack, onBack, onStart 
           </div>
         ))}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {players.length < 8 && (
-            <button type="button" className="btn btn-secondary btn-sm" onClick={addPlayer}>
-              <Plus size={15} />
-              <span>{t('addPlayer')}</span>
-            </button>
-          )}
+          <button type="button" className="btn btn-secondary btn-sm" onClick={addPlayer}>
+            <Plus size={15} />
+            <span>{t('addPlayer')}</span>
+          </button>
           {players.length >= 3 && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={shuffleOrder}>
               <Shuffle size={14} />

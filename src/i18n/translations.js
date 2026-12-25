@@ -19,7 +19,7 @@ export const TRANSLATIONS = {
     heroTitle: 'Listen to iconic hits and place them in chronological order.',
     heroSub: 'Zero accounts needed. Instant 30s audio previews, Spotify & Apple Music links after reveal.',
     modePartyTitle: 'Pass & Play Party',
-    modePartyDesc: '2–8 players on one device. Bet tokens, challenge rivals, and steal cards.',
+    modePartyDesc: '2+ players on one device. Bet tokens, challenge rivals, and steal cards.',
     modePartyCta: 'Host Party Game',
     modeSoloTitle: 'Solo & Daily HitLine',
     modeSoloDesc: 'Play today’s global 10-song challenge or survive endless decades.',
@@ -68,7 +68,7 @@ export const TRANSLATIONS = {
 
     // Party Setup
     partySetupTitle: 'Pass & Play Setup',
-    playersLabel: 'Players ({count}/8)',
+    playersLabel: 'Players ({count})',
     playerPlaceholder: 'Player name',
     addPlayer: 'Add Player',
     bonusVerifyLabel: 'Artist & Title Bonus Verification',
@@ -113,7 +113,7 @@ export const TRANSLATIONS = {
     timer15: '15 sec',
     timer20: '20 sec',
     timer25: '25 sec',
-    lobbyPlayersTitle: 'Connected Players ({count}/8)',
+    lobbyPlayersTitle: 'Connected Players ({count})',
     hostBadge: 'Host',
     youBadge: 'You',
     waitingForHost: 'Waiting for the host to start the match...',
@@ -257,7 +257,7 @@ export const TRANSLATIONS = {
 
     // Error codes
     err_ROOM_NOT_FOUND: 'Room not found. Check the 4-letter code.',
-    err_ROOM_FULL: 'Room is full (max 8 players).',
+    err_ROOM_FULL: 'Room cannot accept more players right now.',
     err_MATCH_IN_PROGRESS: 'This match has already started.',
     err_NO_TOKENS: 'Not enough tokens for this action.',
     err_SLOT_TAKEN: 'That timeline slot is already claimed.',
@@ -316,7 +316,7 @@ export const TRANSLATIONS = {
     heroTitle: 'Dünya hitlerini dinle ve kronolojik sıraya diz.',
     heroSub: 'Hesap gerektirmez. Anında 30 sn önizleme; kart açılınca Spotify ve Apple Music linki.',
     modePartyTitle: 'Elden Ele Parti Modu',
-    modePartyDesc: 'Tek cihazda 2–8 oyuncu. Jeton harca, rakiplere itiraz et ve kart çal.',
+    modePartyDesc: 'Tek cihazda 2+ oyuncu. Jeton harca, rakiplere itiraz et ve kart çal.',
     modePartyCta: 'Parti Oyunu Başlat',
     modeSoloTitle: 'Tek Kişilik & Günlük HitLine',
     modeSoloDesc: 'Günün 10 şarkılık küresel testini çöz veya sonsuz modda rekor kır.',
@@ -365,7 +365,7 @@ export const TRANSLATIONS = {
 
     // Party Setup
     partySetupTitle: 'Elden Ele Parti Kurulumu',
-    playersLabel: 'Oyuncular ({count}/8)',
+    playersLabel: 'Oyuncular ({count})',
     playerPlaceholder: 'Oyuncu adı',
     addPlayer: 'Oyuncu Ekle',
     bonusVerifyLabel: 'Sanatçı & Şarkı Bonusu Doğrulama',
@@ -410,7 +410,7 @@ export const TRANSLATIONS = {
     timer15: '15 sn',
     timer20: '20 sn',
     timer25: '25 sn',
-    lobbyPlayersTitle: 'Bağlı Oyuncular ({count}/8)',
+    lobbyPlayersTitle: 'Bağlı Oyuncular ({count})',
     hostBadge: 'Kurucu',
     youBadge: 'Sen',
     waitingForHost: 'Oda kurucusunun oyunu başlatması bekleniyor...',
@@ -554,7 +554,7 @@ export const TRANSLATIONS = {
 
     // Error codes
     err_ROOM_NOT_FOUND: 'Oda bulunamadı. 4 haneli kodu kontrol et.',
-    err_ROOM_FULL: 'Oda dolu (en fazla 8 oyuncu).',
+    err_ROOM_FULL: 'Odaya şu an daha fazla oyuncu katılamıyor.',
     err_MATCH_IN_PROGRESS: 'Bu oyun çoktan başladı.',
     err_NO_TOKENS: 'Bu hamle için yeterli jetonun yok.',
     err_SLOT_TAKEN: 'Bu zaman aralığı zaten seçilmiş.',

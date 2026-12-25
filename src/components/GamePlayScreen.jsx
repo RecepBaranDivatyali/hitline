@@ -106,6 +106,18 @@ export function GamePlayScreen({
   const flashTimerRef = useRef(null);
   const prevTimelineIdsRef = useRef('');
   const timelineRef = useRef(null);
+  const scoreboardRef = useRef(null);
+
+  // Keep active player chip centered in horizontal scoreboard strip for large rooms (10+ players)
+  useEffect(() => {
+    const strip = scoreboardRef.current;
+    if (!strip) return;
+    const activeChip = strip.querySelector('.score-chip.active');
+    if (!activeChip) return;
+    const targetLeft =
+      activeChip.offsetLeft - strip.clientWidth / 2 + activeChip.offsetWidth / 2;
+    strip.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+  }, [game.activePlayerIndex, game.players.length]);
 
   const toggleFastPcFlow = useCallback(() => {
     sfx.click();
@@ -735,7 +747,7 @@ export function GamePlayScreen({
         </div>
       ) : (
         <div>
-          <div className="scoreboard-strip">
+          <div ref={scoreboardRef} className="scoreboard-strip">
             {game.players.map((p, idx) => {
               const isAct = idx === game.activePlayerIndex;
               const isLeader = maxCards > 1 && p.timeline.length === maxCards && leaderCount === 1;

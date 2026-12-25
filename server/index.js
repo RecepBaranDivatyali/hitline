@@ -30,7 +30,6 @@ const defaultCatalogPath = path.join(rootDir, 'shared', 'catalog', 'world-hits.j
 const defaultDistDir = path.join(rootDir, 'dist');
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const MAX_PLAYERS = 8;
 const ROOM_IDLE_TTL_MS = 2 * 60 * 60 * 1000;
 const ITUNES_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 
@@ -527,7 +526,7 @@ export function createHitLineServer({
             code,
             status,
             playerCount: room.lobbyPlayers.length,
-            maxPlayers: MAX_PLAYERS,
+            maxPlayers: null,
             minCards,
             disconnectedPlayers,
           });
@@ -569,11 +568,6 @@ export function createHitLineServer({
               });
               return;
             }
-          }
-
-          if (room.lobbyPlayers.length >= MAX_PLAYERS) {
-            sendJson(res, 409, { error: 'ROOM_FULL', message: 'Room is full (max 8 players).' });
-            return;
           }
 
           let name = requestedName || `Player ${room.lobbyPlayers.length + 1}`;
