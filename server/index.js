@@ -18,6 +18,9 @@ import {
   passChallenge,
   revealTurn,
   advanceTurn,
+  forceSkipTurn,
+  addPlayerMidMatch,
+  removePlayerMidMatch,
   sanitizeStateForClient,
 } from '../shared/engine.js';
 
@@ -161,6 +164,14 @@ export function createHitLineServer({
   const itunesCache = new Map();
 
   function buildRoomView(room, viewerPlayerId) {
+    const connMap = new Map(room.lobbyPlayers.map((p) => [p.id, Boolean(p.connected)]));
+    const sanitizedGame = room.game ? sanitizeStateForClient(room.game, viewerPlayerId) : null;
+    if (sanitizedGame) {
+      sanitizedGame.players = sanitizedGame.players.map((p) => ({
+        ...p,
+        connected: connMap.get(p.id) ?? true,
+      }));
+    }
     const base = {
       code: room.code,
       status: room.game ? (room.game.phase === 'finished' ? 'finished' : 'playing') : 'lobby',
@@ -177,7 +188,7 @@ export function createHitLineServer({
         connected: p.connected,
       })),
       viewerPlayerId,
-      game: room.game ? sanitizeStateForClient(room.game, viewerPlayerId) : null,
+      game: sanitizedGame,
     };
     return base;
   }
@@ -498,9 +509,34 @@ export function createHitLineServer({
           return;
         }
 
+        if (req.method === 'GET' && sub === 'info') {
+          const status = room.game ? (room.game.phase === 'finished' ? 'finished' : 'playing') : 'lobby';
+          const cardMap = new Map(
+            (room.game?.players || []).map((p) => [p.id, p.timeline.length])
+          );
+          const counts = (room.game?.players || []).map((p) => p.timeline.length).filter((n) => n > 0);
+          const minCards = counts.length > 0 ? Math.min(...counts) : 1;
+          const disconnectedPlayers = room.lobbyPlayers
+            .filter((p) => !p.connected)
+            .map((p) => ({
+              name: p.name,
+              color: p.color,
+              cards: cardMap.get(p.id) ?? 1,
+            }));
+          sendJson(res, 200, {
+            code,
+            status,
+            playerCount: room.lobbyPlayers.length,
+            maxPlayers: MAX_PLAYERS,
+            minCards,
+            disconnectedPlayers,
+          });
+          return;
+        }
+
         if (req.method === 'POST' && sub === 'join') {
           const body = await readJsonBody(req);
-          // Reconnect check
+          // 1) Exact token reconnect check
           if (body.playerId && body.token) {
             const existing = room.lobbyPlayers.find(
               (p) => p.id === body.playerId && p.token === body.token
@@ -510,26 +546,71 @@ export function createHitLineServer({
                 code,
                 playerId: existing.id,
                 token: existing.token,
+                rejoined: true,
                 state: buildRoomView(room, existing.id),
               });
               return;
             }
           }
 
-          if (room.game && room.game.phase !== 'finished') {
-            sendJson(res, 409, { error: 'MATCH_IN_PROGRESS', message: 'Game already started.' });
-            return;
+          // 2) Reclaim a disconnected seat by matching nickname (case-insensitive)
+          const requestedName = String(body.name || '').trim().slice(0, 20);
+          if (requestedName) {
+            const offlineMatch = room.lobbyPlayers.find(
+              (p) => !p.connected && p.name.trim().toLowerCase() === requestedName.toLowerCase()
+            );
+            if (offlineMatch) {
+              sendJson(res, 200, {
+                code,
+                playerId: offlineMatch.id,
+                token: offlineMatch.token,
+                rejoined: true,
+                state: buildRoomView(room, offlineMatch.id),
+              });
+              return;
+            }
           }
+
           if (room.lobbyPlayers.length >= MAX_PLAYERS) {
             sendJson(res, 409, { error: 'ROOM_FULL', message: 'Room is full (max 8 players).' });
             return;
           }
 
-          const name = String(body.name || '').trim().slice(0, 20) || `Player ${room.lobbyPlayers.length + 1}`;
+          let name = requestedName || `Player ${room.lobbyPlayers.length + 1}`;
+          const takenLower = new Set(room.lobbyPlayers.map((p) => p.name.trim().toLowerCase()));
+          if (takenLower.has(name.toLowerCase())) {
+            let suffix = 2;
+            const baseName = name.slice(0, 17).trim();
+            while (takenLower.has(`${baseName} ${suffix}`.toLowerCase())) {
+              suffix += 1;
+            }
+            name = `${baseName} ${suffix}`;
+          }
+
           const avatar = String(body.avatar || 'vinyl');
           const color = String(body.color || '#ec4899');
           const playerId = makeId('p');
           const token = makeToken();
+
+          // 3) Late-join an active match starting with the lowest timeline card count
+          if (room.game && room.game.phase !== 'finished') {
+            addPlayerMidMatch(
+              room.game,
+              { id: playerId, name, avatar, color, isHost: false },
+              room.settings.startingTokens
+            );
+            room.lobbyPlayers.push({ id: playerId, token, name, avatar, color, connected: false });
+            recordRoomSongs(room);
+            broadcastRoom(room);
+            sendJson(res, 200, {
+              code,
+              playerId,
+              token,
+              lateJoined: true,
+              state: buildRoomView(room, playerId),
+            });
+            return;
+          }
 
           room.lobbyPlayers.push({ id: playerId, token, name, avatar, color, connected: false });
           broadcastRoom(room);
@@ -677,6 +758,22 @@ export function createHitLineServer({
               }
               room.clients.delete(targetId);
             }
+            if (room.game && room.game.phase !== 'finished') {
+              const prevCardId = room.game.currentCard?.id || null;
+              const prevPhase = room.game.phase;
+              removePlayerMidMatch(room.game, targetId);
+              if (room.game.phase === 'finished' || room.game.phase === 'revealed') {
+                clearChallengeTimer(room);
+                pauseRoomAudio(room, 0);
+              } else if (
+                room.game.phase === 'listening' &&
+                (room.game.currentCard?.id !== prevCardId || prevPhase !== 'listening')
+              ) {
+                clearChallengeTimer(room);
+                startRoomAudio(room, 900, 0);
+              }
+              recordRoomSongs(room);
+            }
             broadcastRoom(room);
             sendJson(res, 200, { state: buildRoomView(room, body.playerId) });
             return;
@@ -746,6 +843,19 @@ export function createHitLineServer({
                 throw new EngineError('HOST_ONLY', 'Only the host can advance to the next turn.');
               }
               advanceTurn(room.game);
+              if (room.game.phase === 'listening') {
+                startRoomAudio(room, 900, 0);
+              } else {
+                pauseRoomAudio(room, 0);
+              }
+              break;
+            }
+            case 'host-skip-turn': {
+              if (body.playerId !== room.hostId) {
+                throw new EngineError('HOST_ONLY', 'Only the host can skip a player turn.');
+              }
+              clearChallengeTimer(room);
+              forceSkipTurn(room.game);
               if (room.game.phase === 'listening') {
                 startRoomAudio(room, 900, 0);
               } else {

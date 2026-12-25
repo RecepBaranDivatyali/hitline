@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  addPlayerMidMatch,
   advanceTurn,
   awardHonorBonus,
   buildDailyDeck,
@@ -8,10 +9,12 @@ import {
   collectMatchSongIds,
   createMatchState,
   filterCatalogByGenre,
+  forceSkipTurn,
   getSongGenreBucket,
   isSlotValidForYear,
   passChallenge,
   placeCard,
+  removePlayerMidMatch,
   revealTurn,
   sanitizeStateForClient,
   skipCurrentSong,
@@ -406,4 +409,64 @@ test('collectMatchSongIds includes skipped/discarded songs and avoids repeats ac
     deviceHistory = [...deviceHistory, ...matchIds];
   }
   assert.equal(seenAcrossMatches.size, 20);
+});
+
+test('forceSkipTurn, addPlayerMidMatch (lowest deck count), and removePlayerMidMatch handle live room changes', () => {
+  const catalog30 = Array.from({ length: 30 }, (_, i) =>
+    makeSong(`m${i + 1}`, `Title ${i + 1}`, `Artist ${i + 1}`, 1965 + i * 2)
+  );
+  const state = createMatchState({
+    mode: 'online',
+    catalog: catalog30,
+    players: [
+      { id: 'p1', name: 'Host', isHost: true },
+      { id: 'p2', name: 'Bob' },
+    ],
+    ruleset: 'classic',
+    startingTokens: 2,
+    targetCards: 10,
+  });
+
+  // Give p1 4 cards and p2 3 cards -> lowest deck count is 3
+  while (state.players[0].timeline.length < 4) {
+    state.players[0].timeline.push(state.deck.shift());
+  }
+  while (state.players[1].timeline.length < 3) {
+    state.players[1].timeline.push(state.deck.shift());
+  }
+
+  // Late-joining p3 starts with 3 sorted cards and 2 tokens
+  addPlayerMidMatch(state, { id: 'p3', name: 'Charlie' }, 2);
+  assert.equal(state.players.length, 3);
+  const charlie = state.players[2];
+  assert.equal(charlie.timeline.length, 3);
+  assert.equal(charlie.tokens, 2);
+  assert.ok(
+    charlie.timeline[0].year <= charlie.timeline[1].year &&
+      charlie.timeline[1].year <= charlie.timeline[2].year,
+    'Late-joiner initial timeline must be sorted chronologically'
+  );
+
+  // forceSkipTurn skips p1 without deducting tokens
+  const p1TokensBefore = state.players[0].tokens;
+  const firstCardId = state.currentCard.id;
+  forceSkipTurn(state);
+  assert.equal(state.activePlayerIndex, 1); // Bob's turn
+  assert.equal(state.players[0].tokens, p1TokensBefore);
+  assert.notEqual(state.currentCard.id, firstCardId);
+  assert.equal(state.phase, 'listening');
+
+  // Removing active player (Bob, index 1) mid-turn hands turn directly to Charlie (now index 1)
+  const bobCardId = state.currentCard.id;
+  removePlayerMidMatch(state, 'p2');
+  assert.equal(state.players.length, 2);
+  assert.equal(state.players[state.activePlayerIndex].id, 'p3');
+  assert.equal(state.phase, 'listening');
+  assert.notEqual(state.currentCard.id, bobCardId);
+
+  // Removing down to 1 remaining player finishes multiplayer match cleanly
+  removePlayerMidMatch(state, 'p3');
+  assert.equal(state.players.length, 1);
+  assert.equal(state.phase, 'finished');
+  assert.equal(state.winnerId, 'p1');
 });

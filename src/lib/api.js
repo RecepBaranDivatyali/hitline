@@ -80,6 +80,10 @@ export function createRoom({ name, avatar, color }) {
   });
 }
 
+export function getRoomInfo(code) {
+  return apiFetch(`/api/rooms/${encodeURIComponent(code)}/info`);
+}
+
 export function joinRoom({ code, name, avatar, color, playerId, token }) {
   return apiFetch(`/api/rooms/${encodeURIComponent(code)}/join`, {
     method: 'POST',

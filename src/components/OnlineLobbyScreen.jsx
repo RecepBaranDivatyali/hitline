@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { ArrowLeft, Check, Copy, LogOut, Play, UserX, Volume2, Wifi } from 'lucide-react';
+import { ArrowLeft, Check, Copy, LogOut, Play, RefreshCw, UserPlus, UserX, Volume2, Wifi } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
-import { getServerUrl, wakeServer } from '../lib/api.js';
+import { getRoomInfo, getServerUrl, wakeServer } from '../lib/api.js';
 import { isNativePlatform } from '../lib/native.js';
 import { copyText } from '../lib/clipboard.js';
 import { PLAYER_COLORS } from '../lib/storage.js';
@@ -14,10 +14,13 @@ export function OnlineLobbyScreen({
   onEnsurePack,
   roomState,
   viewerPlayerId,
+  lastRoomSession = null,
+  savedProfile = null,
   error,
   onBack,
   onCreateRoom,
   onJoinRoom,
+  onRejoinLastRoom,
   onUpdateSettings,
   onStartMatch,
   onKickPlayer,
@@ -25,14 +28,40 @@ export function OnlineLobbyScreen({
 }) {
   const { t } = useI18n();
   const [tab, setTab] = useState(initialCode ? 'join' : 'create');
-  const [name, setName] = useState('');
+  const [name, setName] = useState(savedProfile?.name || '');
   const [code, setCode] = useState(initialCode);
-  const [color, setColor] = useState(PLAYER_COLORS[0]);
+  const [color, setColor] = useState(savedProfile?.color || PLAYER_COLORS[0]);
+  const [roomInfo, setRoomInfo] = useState(null);
   const [serverStatus, setServerStatus] = useState('checking');
   const [songCount, setSongCount] = useState(0);
   const [lanUrl, setLanUrl] = useState('');
   const [qrUrl, setQrUrl] = useState('');
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (initialCode && initialCode.length === 4) {
+      setCode(initialCode);
+      setTab('join');
+    }
+  }, [initialCode]);
+
+  useEffect(() => {
+    if (roomState || tab !== 'join' || code.trim().length !== 4) {
+      setRoomInfo(null);
+      return undefined;
+    }
+    let active = true;
+    getRoomInfo(code.trim())
+      .then((info) => {
+        if (active) setRoomInfo(info);
+      })
+      .catch(() => {
+        if (active) setRoomInfo(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [roomState, tab, code]);
 
   useEffect(() => {
     let active = true;
@@ -140,7 +169,7 @@ export function OnlineLobbyScreen({
               </strong>
               {roomState.lobbyPlayers.map((p) => (
                 <div key={p.id} className="lobby-player-item">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                     <span className="score-dot" style={{ background: p.color }} />
                     <span style={{ fontWeight: 600 }}>{p.name}</span>
                     {p.isHost && (
@@ -151,6 +180,19 @@ export function OnlineLobbyScreen({
                     {p.id === viewerPlayerId && (
                       <span className="pack-badge soon" style={{ fontSize: '0.68rem' }}>
                         {t('youBadge')}
+                      </span>
+                    )}
+                    {p.connected === false && (
+                      <span
+                        className="pack-badge"
+                        style={{
+                          fontSize: '0.66rem',
+                          background: 'rgba(245, 158, 11, 0.18)',
+                          color: '#fbbf24',
+                          border: '1px solid rgba(245, 158, 11, 0.35)',
+                        }}
+                      >
+                        {t('offlineBadge')}
                       </span>
                     )}
                   </div>
@@ -332,6 +374,41 @@ export function OnlineLobbyScreen({
 
       {error && <div className="error-toast">{error}</div>}
 
+      {lastRoomSession?.code && onRejoinLastRoom && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 10,
+            padding: '12px 14px',
+            borderRadius: 14,
+            background: 'rgba(245, 158, 11, 0.12)',
+            border: '1px solid rgba(245, 158, 11, 0.38)',
+            marginBottom: 16,
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <strong style={{ fontSize: '0.92rem', color: 'var(--gold)' }}>
+              {t('rejoinBannerTitle', { code: lastRoomSession.code })}
+            </strong>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              {t('rejoinBannerSub', { name: lastRoomSession.name || 'Player' })}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={serverStatus === 'offline'}
+            onClick={onRejoinLastRoom}
+          >
+            <RefreshCw size={14} />
+            <span>{t('rejoinBannerBtn')}</span>
+          </button>
+        </div>
+      )}
+
       <div className="segmented-grid" style={{ marginBottom: 16 }}>
         <button
           type="button"
@@ -381,18 +458,69 @@ export function OnlineLobbyScreen({
       </div>
 
       {tab === 'join' && (
-        <div className="field-group">
-          <label className="field-label">{t('roomCodeLabel')}</label>
-          <input
-            type="text"
-            className="text-input mono"
-            maxLength={4}
-            value={code}
-            placeholder="ABCD"
-            style={{ textTransform: 'uppercase', letterSpacing: '0.2em', fontSize: '1.2rem' }}
-            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-          />
-        </div>
+        <>
+          <div className="field-group">
+            <label className="field-label">{t('roomCodeLabel')}</label>
+            <input
+              type="text"
+              className="text-input mono"
+              maxLength={4}
+              value={code}
+              placeholder="ABCD"
+              style={{ textTransform: 'uppercase', letterSpacing: '0.2em', fontSize: '1.2rem' }}
+              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+            />
+          </div>
+
+          {roomInfo?.status === 'playing' && (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+                padding: '12px 14px',
+                borderRadius: 14,
+                background: 'var(--bg-surface)',
+                border: '1px solid rgba(56, 189, 248, 0.32)',
+                marginBottom: 14,
+              }}
+            >
+              {roomInfo.disconnectedPlayers?.length > 0 && (
+                <div>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--gold)', marginBottom: 8 }}>
+                    {t('rejoinSeatPrompt')}
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    {roomInfo.disconnectedPlayers.map((dp) => (
+                      <button
+                        key={dp.name}
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() =>
+                          onJoinRoom({
+                            code: code.trim(),
+                            name: dp.name,
+                            avatar: 'vinyl',
+                            color: dp.color || color,
+                          })
+                        }
+                      >
+                        <span className="score-dot" style={{ background: dp.color || color }} />
+                        <RefreshCw size={13} />
+                        <span>{t('rejoinSeatPill', { name: dp.name, count: dp.cards })}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.82rem', color: 'var(--sky)' }}>
+                <UserPlus size={15} style={{ flexShrink: 0 }} />
+                <span>{t('lateJoinNotice', { count: roomInfo.minCards || 1 })}</span>
+              </div>
+            </div>
+          )}
+        </>
       )}
 
       {tab === 'create' ? (
@@ -415,7 +543,7 @@ export function OnlineLobbyScreen({
             onJoinRoom({ code: code.trim(), name: name.trim() || 'Player', avatar: 'vinyl', color })
           }
         >
-          {t('joinRoomBtn')}
+          {roomInfo?.status === 'playing' ? t('joinOngoingBtn') : t('joinRoomBtn')}
         </button>
       )}
     </div>

@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
+import QRCode from 'qrcode';
 import {
   ArrowRight,
   Award,
+  Check,
   CheckCircle2,
   Coins,
+  Copy,
   Crown,
   Disc3,
   ExternalLink,
@@ -14,16 +17,22 @@ import {
   Lock,
   Pause,
   Play,
+  QrCode,
   SkipForward,
   Sparkles,
   Swords,
+  UserX,
+  WifiOff,
   X,
   XCircle,
   Zap,
 } from 'lucide-react';
 import { formatSongGenre, useI18n } from '../i18n/index.jsx';
 import { useAudioPlayer } from '../hooks/useAudioPlayer.js';
+import { getServerUrl } from '../lib/api.js';
+import { copyText } from '../lib/clipboard.js';
 import { haptics } from '../lib/haptics.js';
+import { isNativePlatform } from '../lib/native.js';
 import { sfx } from '../lib/sfx.js';
 import { VinylPlayer } from './VinylPlayer.jsx';
 import { TimelineBoard } from './TimelineBoard.jsx';
@@ -40,6 +49,7 @@ function loadFastPcFlow() {
 
 export function GamePlayScreen({
   game,
+  roomCode = '',
   viewerPlayerId,
   isHost = true,
   audioMode = 'all-devices',
@@ -55,6 +65,8 @@ export function GamePlayScreen({
   onReveal,
   onHonorBonus,
   onNextTurn,
+  onHostSkipTurn,
+  onKickPlayer,
   onAudioSync,
 }) {
   const { lang, t } = useI18n();
@@ -79,6 +91,9 @@ export function GamePlayScreen({
   const [isSuspensing, setIsSuspensing] = useState(false);
   const [odometerYear, setOdometerYear] = useState(1984);
   const [peekPlayerId, setPeekPlayerId] = useState(null);
+  const [roomModalOpen, setRoomModalOpen] = useState(false);
+  const [inGameQrUrl, setInGameQrUrl] = useState('');
+  const [roomCopied, setRoomCopied] = useState(false);
   const [floatingBadge, setFloatingBadge] = useState(null);
   const [stageFlash, setStageFlash] = useState(null);
   const [boughtCardId, setBoughtCardId] = useState(null);
@@ -389,6 +404,12 @@ export function GamePlayScreen({
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
       if (e.key === 'Escape') {
+        if (roomModalOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          setRoomModalOpen(false);
+          return;
+        }
         if (peekPlayerId) {
           e.preventDefault();
           e.stopPropagation();
@@ -402,7 +423,7 @@ export function GamePlayScreen({
           return;
         }
       }
-      if (peekPlayerId) return;
+      if (peekPlayerId || roomModalOpen) return;
 
       if (e.code === 'Space' && !isAwaitingHandoff && audioEnabled) {
         e.preventDefault();
@@ -485,6 +506,7 @@ export function GamePlayScreen({
     window.addEventListener('keydown', onKeyDown, { capture: true });
     return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
   }, [
+    roomModalOpen,
     peekPlayerId,
     partyChallengerId,
     isAwaitingHandoff,
@@ -576,6 +598,33 @@ export function GamePlayScreen({
     (!isSolo && Boolean(game.winnerId));
 
   const peekPlayer = peekPlayerId ? game.players.find((p) => p.id === peekPlayerId) : null;
+
+  const inGameInviteUrl = useMemo(() => {
+    if (!isOnline || !roomCode || typeof window === 'undefined') return '';
+    const base = isNativePlatform()
+      ? getServerUrl()
+      : /^https?:/.test(window.location.protocol)
+      ? window.location.origin
+      : getServerUrl();
+    return `${base}/?room=${roomCode}`;
+  }, [isOnline, roomCode]);
+
+  useEffect(() => {
+    if (!roomModalOpen || !inGameInviteUrl) return;
+    QRCode.toDataURL(inGameInviteUrl, { width: 164, margin: 1 })
+      .then(setInGameQrUrl)
+      .catch(() => setInGameQrUrl(''));
+  }, [roomModalOpen, inGameInviteUrl]);
+
+  const copyRoomInvite = () => {
+    if (!inGameInviteUrl) return;
+    copyText(inGameInviteUrl).then((ok) => {
+      if (ok) {
+        setRoomCopied(true);
+        setTimeout(() => setRoomCopied(false), 1800);
+      }
+    });
+  };
 
   const maxCards = Math.max(...game.players.map((p) => p.timeline.length));
   const leaderCount = maxCards > 1 ? game.players.filter((p) => p.timeline.length === maxCards).length : 0;
@@ -702,10 +751,24 @@ export function GamePlayScreen({
                   title={t('peekTimelineHint')}
                 >
                   <div className="score-chip-top">
-                    <span className="score-dot" style={{ background: p.color }} />
+                    <span
+                      className="score-dot"
+                      style={{
+                        background: p.color,
+                        opacity: isOnline && p.connected === false ? 0.45 : 1,
+                      }}
+                    />
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
                       {p.name}
                     </span>
+                    {isOnline && p.connected === false && (
+                      <span
+                        className="match-point-pill"
+                        style={{ background: 'rgba(245, 158, 11, 0.24)', color: '#fbbf24' }}
+                      >
+                        {t('offlineBadge')}
+                      </span>
+                    )}
                     {isMatchPoint && <span className="match-point-pill">{t('matchPointBadge')}</span>}
                     {isLeader && <Crown size={13} className="leader-crown" />}
                     <Eye size={13} style={{ opacity: 0.55 }} />
@@ -751,6 +814,14 @@ export function GamePlayScreen({
           <div className="turn-pill">
             <span className="score-dot" style={{ background: activePlayer?.color }} />
             <span>{t('activeTurnBanner', { name: activePlayer?.name })}</span>
+            {isOnline && activePlayer?.connected === false && (
+              <span
+                className="match-point-pill"
+                style={{ background: 'rgba(245, 158, 11, 0.24)', color: '#fbbf24' }}
+              >
+                {t('offlineBadge')}
+              </span>
+            )}
             {isActiveMatchPoint && <span className="match-point-pill">{t('matchPointBadge')}</span>}
             {isOnline && canControlActive && (
               <span className="pack-badge ready" style={{ fontSize: '0.68rem' }}>
@@ -759,6 +830,17 @@ export function GamePlayScreen({
             )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {isOnline && roomCode && (
+              <button
+                type="button"
+                className="icon-pill mono"
+                onClick={() => setRoomModalOpen(true)}
+                title={t('roomModalTitle', { code: roomCode })}
+              >
+                <QrCode size={13} />
+                <span>{t('roomCodePill', { code: roomCode })}</span>
+              </button>
+            )}
             {game.mode === 'party' && (
               <button
                 type="button"
@@ -775,6 +857,80 @@ export function GamePlayScreen({
             </span>
           </div>
         </div>
+
+        {/* DISCONNECTED ACTIVE PLAYER ALERT & HOST CONTROLS */}
+        {isOnline && activePlayer?.connected === false && game.phase !== 'finished' && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 10,
+              padding: '10px 12px',
+              borderRadius: 12,
+              background: 'rgba(245, 158, 11, 0.14)',
+              border: '1px solid rgba(245, 158, 11, 0.38)',
+              marginBottom: 10,
+              fontSize: '0.84rem',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#fde68a' }}>
+              <WifiOff size={15} style={{ flexShrink: 0 }} />
+              <span>
+                {isHost
+                  ? t('activeOfflineHostMsg', { name: activePlayer.name })
+                  : t('activeOfflineGuestMsg', { name: activePlayer.name })}
+              </span>
+            </div>
+            {isHost && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {onHostSkipTurn && (
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={onHostSkipTurn}>
+                    <SkipForward size={14} />
+                    <span>{t('hostSkipTurnBtn')}</span>
+                  </button>
+                )}
+                {onKickPlayer && !activePlayer.isHost && (
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    onClick={() => onKickPlayer(activePlayer.id)}
+                  >
+                    <UserX size={14} />
+                    <span>{t('kickFromMatchBtn')}</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* HOST TURN OVERRIDE FOR AFK CONNECTED PLAYERS */}
+        {isOnline &&
+          isHost &&
+          !canControlActive &&
+          activePlayer?.connected !== false &&
+          game.phase === 'listening' &&
+          onHostSkipTurn && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                marginBottom: 8,
+                fontSize: '0.8rem',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              <span>{t('hostManageTurnHint', { name: activePlayer.name })}</span>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={onHostSkipTurn}>
+                <SkipForward size={13} />
+                <span>{t('hostSkipTurnBtn')}</span>
+              </button>
+            </div>
+          )}
 
         {/* PASS & PLAY TURN HANDOFF SPLASH */}
         {isAwaitingHandoff && (
@@ -1328,18 +1484,135 @@ export function GamePlayScreen({
       {peekPlayer && (
         <div className="modal-backdrop" onClick={() => setPeekPlayerId(null)}>
           <div className="modal-card" style={{ maxWidth: 820 }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span className="score-dot" style={{ background: peekPlayer.color, width: 13, height: 13 }} />
                 <h3 className="display" style={{ margin: 0 }}>
                   {t('peekTimelineTitle', { name: peekPlayer.name, count: peekPlayer.timeline.length })}
                 </h3>
+                {isOnline && peekPlayer.connected === false && (
+                  <span
+                    className="match-point-pill"
+                    style={{ background: 'rgba(245, 158, 11, 0.24)', color: '#fbbf24' }}
+                  >
+                    {t('offlineBadge')}
+                  </span>
+                )}
               </div>
-              <button type="button" className="icon-pill" onClick={() => setPeekPlayerId(null)}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                {isOnline && isHost && !peekPlayer.isHost && onKickPlayer && (
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    onClick={() => {
+                      onKickPlayer(peekPlayer.id);
+                      setPeekPlayerId(null);
+                    }}
+                  >
+                    <UserX size={14} />
+                    <span>{t('kickFromMatchBtn')}</span>
+                  </button>
+                )}
+                <button type="button" className="icon-pill" onClick={() => setPeekPlayerId(null)}>
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+            <TimelineBoard timeline={peekPlayer.timeline} players={game.players} interactive={false} />
+          </div>
+        </div>
+      )}
+
+      {/* In-Game Room Invite & Mid-Match Player Management Modal */}
+      {roomModalOpen && isOnline && (
+        <div className="modal-backdrop" onClick={() => setRoomModalOpen(false)}>
+          <div className="modal-card" style={{ maxWidth: 500 }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h3 className="display" style={{ margin: 0, color: 'var(--gold)' }}>
+                {t('roomModalTitle', { code: roomCode })}
+              </h3>
+              <button type="button" className="icon-pill" onClick={() => setRoomModalOpen(false)}>
                 <X size={16} />
               </button>
             </div>
-            <TimelineBoard timeline={peekPlayer.timeline} players={game.players} interactive={false} />
+
+            <div className="room-code-box" style={{ marginBottom: 14 }}>
+              <div className="room-code-big">{roomCode}</div>
+              {inGameQrUrl && (
+                <div className="qr-frame">
+                  <img src={inGameQrUrl} alt={roomCode} width={144} height={144} />
+                </div>
+              )}
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textAlign: 'center' }}>
+                {t('roomModalLateJoinHint')}
+              </span>
+              {inGameInviteUrl && (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={copyRoomInvite}>
+                  {roomCopied ? <Check size={14} /> : <Copy size={14} />}
+                  <span>{roomCopied ? t('copied') : t('copyInvite')}</span>
+                </button>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {game.players.map((p, idx) => {
+                const isAct = idx === game.activePlayerIndex;
+                return (
+                  <div key={p.id} className="lobby-player-item">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span className="score-dot" style={{ background: p.color }} />
+                      <strong style={{ fontSize: '0.9rem' }}>{p.name}</strong>
+                      <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                        ({t('cardsProgress', { count: p.timeline.length, target: game.targetCards })})
+                      </span>
+                      {p.connected === false ? (
+                        <span
+                          className="pack-badge"
+                          style={{
+                            fontSize: '0.66rem',
+                            background: 'rgba(245, 158, 11, 0.2)',
+                            color: '#fbbf24',
+                          }}
+                        >
+                          {t('offlineBadge')}
+                        </span>
+                      ) : (
+                        <span className="pack-badge ready" style={{ fontSize: '0.66rem' }}>
+                          {t('onlineBadge')}
+                        </span>
+                      )}
+                    </div>
+                    {isHost && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        {isAct && onHostSkipTurn && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => {
+                              onHostSkipTurn();
+                              setRoomModalOpen(false);
+                            }}
+                          >
+                            <SkipForward size={13} />
+                            <span>{t('hostSkipTurnBtn')}</span>
+                          </button>
+                        )}
+                        {!p.isHost && onKickPlayer && (
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={() => onKickPlayer(p.id)}
+                            title={t('kickFromMatchBtn')}
+                          >
+                            <UserX size={14} />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}

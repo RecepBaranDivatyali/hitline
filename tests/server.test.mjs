@@ -243,6 +243,89 @@ test('multiplayer room lifecycle, SSE anti-cheat, and turn resolution', async ()
       if (kickedChunk.includes('event: kicked') || done) break;
     }
     assert.ok(kickedChunk.includes('event: kicked'), `Expected SSE kicked event, got: ${kickedChunk}`);
+
+    // Mid-match disconnect reclaim, late-join with lowest card count, host-skip-turn, and mid-match kick
+    const room5 = await reqJson(baseUrl, '/api/rooms', 'POST', { name: 'HostFive' });
+    const h5 = room5.data;
+    const g5a = (await reqJson(baseUrl, `/api/rooms/${h5.code}/join`, 'POST', { name: 'DroppedAli' })).data;
+
+    // Connect HostFive SSE so HostFive is marked connected=true, while DroppedAli stays connected=false
+    const host5Sse = await fetch(
+      `${baseUrl}/api/rooms/${h5.code}/events?playerId=${h5.playerId}&token=${h5.token}`,
+      { signal: abortCtrl.signal }
+    );
+    assert.equal(host5Sse.status, 200);
+    await host5Sse.body.getReader().read();
+
+    await reqJson(baseUrl, `/api/rooms/${h5.code}/start`, 'POST', {
+      playerId: h5.playerId,
+      token: h5.token,
+    });
+
+    // Host buys a card isn't possible with 2 tokens, so win/advance or check room info
+    // Let's have Host buy/win 1 card so Host has 2 cards and DroppedAli has 1 card, OR let Host skip/place:
+    // Give Host a turn: Host skips turn via host-skip-turn -> now it's DroppedAli's turn!
+    const guestSkipDenied = await reqJson(baseUrl, `/api/rooms/${h5.code}/action`, 'POST', {
+      playerId: g5a.playerId,
+      token: g5a.token,
+      type: 'host-skip-turn',
+    });
+    assert.equal(guestSkipDenied.status, 400);
+    assert.equal(guestSkipDenied.data.error, 'HOST_ONLY');
+
+    const hostSkipped = await reqJson(baseUrl, `/api/rooms/${h5.code}/action`, 'POST', {
+      playerId: h5.playerId,
+      token: h5.token,
+      type: 'host-skip-turn',
+    });
+    assert.equal(hostSkipped.status, 200);
+    assert.equal(hostSkipped.data.state.game.activePlayerIndex, 1); // DroppedAli's turn
+
+    // Check /info lists DroppedAli as disconnected
+    const info5 = await reqJson(baseUrl, `/api/rooms/${h5.code}/info`, 'GET');
+    assert.equal(info5.status, 200);
+    assert.equal(info5.data.status, 'playing');
+    assert.ok(info5.data.disconnectedPlayers.some((p) => p.name === 'DroppedAli'));
+
+    // Rejoining without token using disconnected player's nickname reclaims exact seat!
+    const reclaimed = await reqJson(baseUrl, `/api/rooms/${h5.code}/join`, 'POST', {
+      name: 'droppedali',
+    });
+    assert.equal(reclaimed.status, 200);
+    assert.equal(reclaimed.data.rejoined, true);
+    assert.equal(reclaimed.data.playerId, g5a.playerId);
+
+    // Trying to join using CONNECTED HostFive's nickname must NOT hijack HostFive — creates late-joiner "HostFive 2"
+    const noHijack = await reqJson(baseUrl, `/api/rooms/${h5.code}/join`, 'POST', {
+      name: 'HostFive',
+    });
+    assert.equal(noHijack.status, 200);
+    assert.equal(noHijack.data.lateJoined, true);
+    assert.notEqual(noHijack.data.playerId, h5.playerId);
+    assert.equal(
+      noHijack.data.state.game.players.find((p) => p.id === noHijack.data.playerId)?.name,
+      'HostFive 2'
+    );
+
+    // Late-joining a brand new friend starts with minCards
+    const lateFriend = await reqJson(baseUrl, `/api/rooms/${h5.code}/join`, 'POST', {
+      name: 'NewFriend',
+    });
+    assert.equal(lateFriend.status, 200);
+    assert.equal(lateFriend.data.lateJoined, true);
+    const latePlayerObj = lateFriend.data.state.game.players.find((p) => p.id === lateFriend.data.playerId);
+    assert.equal(latePlayerObj.timeline.length, info5.data.minCards);
+
+    // Host kicks active player (DroppedAli) mid-match -> turn advances cleanly to next player
+    const midKick = await reqJson(baseUrl, `/api/rooms/${h5.code}/action`, 'POST', {
+      playerId: h5.playerId,
+      token: h5.token,
+      type: 'kick',
+      targetId: g5a.playerId,
+    });
+    assert.equal(midKick.status, 200);
+    assert.ok(!midKick.data.state.game.players.some((p) => p.id === g5a.playerId));
+    assert.equal(midKick.data.state.game.phase, 'listening');
   } finally {
     abortCtrl.abort();
     await new Promise((resolve) => server.close(resolve));

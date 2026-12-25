@@ -40,11 +40,70 @@ import { GamePlayScreen } from './components/GamePlayScreen.jsx';
 import { GameOverScreen } from './components/GameOverScreen.jsx';
 
 const SESSION_KEY = 'hitline_room_session';
+const LAST_ROOM_KEY = 'hitline_last_room_v1';
+const PROFILE_KEY = 'hitline_player_profile_v1';
+const LAST_ROOM_TTL_MS = 3 * 60 * 60 * 1000;
+
+function savePlayerProfile(profile) {
+  if (!profile?.name) return;
+  try {
+    localStorage.setItem(
+      PROFILE_KEY,
+      JSON.stringify({ name: String(profile.name).slice(0, 20), color: profile.color || '' })
+    );
+  } catch {
+    // ignore
+  }
+}
+
+function loadPlayerProfile() {
+  try {
+    const raw = localStorage.getItem(PROFILE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLastRoomSession(sess) {
+  try {
+    if (sess) {
+      localStorage.setItem(
+        LAST_ROOM_KEY,
+        JSON.stringify({ ...sess, ts: Date.now() })
+      );
+    } else {
+      localStorage.removeItem(LAST_ROOM_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function loadLastRoomSession() {
+  try {
+    const raw = localStorage.getItem(LAST_ROOM_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.code || !parsed?.playerId || !parsed?.token) return null;
+    if (parsed.ts && Date.now() - parsed.ts > LAST_ROOM_TTL_MS) {
+      localStorage.removeItem(LAST_ROOM_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
 
 function saveRoomSession(sess) {
   try {
-    if (sess) sessionStorage.setItem(SESSION_KEY, JSON.stringify(sess));
-    else sessionStorage.removeItem(SESSION_KEY);
+    if (sess) {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+      saveLastRoomSession(sess);
+    } else {
+      sessionStorage.removeItem(SESSION_KEY);
+    }
   } catch {
     // ignore
   }
@@ -53,10 +112,11 @@ function saveRoomSession(sess) {
 function loadRoomSession() {
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
-    return raw ? JSON.parse(raw) : null;
+    if (raw) return JSON.parse(raw);
   } catch {
-    return null;
+    // ignore
   }
+  return null;
 }
 
 function formatError(err, t) {
@@ -111,7 +171,9 @@ function HitLineApp() {
 
   // Online room state
   const [initialRoomCode, setInitialRoomCode] = useState('');
-  const [roomSession, setRoomSession] = useState(null); // { code, playerId, token }
+  const [roomSession, setRoomSession] = useState(null); // { code, playerId, token, name }
+  const [lastRoomSession, setLastRoomSession] = useState(loadLastRoomSession);
+  const [savedProfile, setSavedProfile] = useState(loadPlayerProfile);
   const [roomView, setRoomView] = useState(null);
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
   const [onlineError, setOnlineError] = useState('');
@@ -123,28 +185,72 @@ function HitLineApp() {
     setRoomView(view);
   }, []);
 
-  // Read ?room=XXXX from invite QR link, or restore saved session
+  // Read ?room=XXXX from invite QR link (auto-rejoining if device has saved credentials for that room), or restore active tab session
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const code = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    const lastSaved = loadLastRoomSession();
+
     if (code.length === 4) {
+      try {
+        const cleanUrl = `${window.location.pathname}${window.location.hash || ''}`;
+        window.history.replaceState({}, '', cleanUrl);
+      } catch {
+        // ignore
+      }
+      if (lastSaved?.code === code && lastSaved?.playerId && lastSaved?.token) {
+        joinRoom({ code, playerId: lastSaved.playerId, token: lastSaved.token })
+          .then((res) => {
+            const me = res.state?.lobbyPlayers?.find((p) => p.id === res.playerId);
+            const sess = {
+              code: res.code,
+              playerId: res.playerId,
+              token: res.token,
+              name: me?.name || lastSaved.name || '',
+            };
+            saveRoomSession(sess);
+            setLastRoomSession(loadLastRoomSession());
+            setRoomSession(sess);
+            applyRoomView(res.state);
+            setScreen('online-lobby');
+          })
+          .catch(() => {
+            saveLastRoomSession(null);
+            setLastRoomSession(null);
+            setInitialRoomCode(code);
+            setScreen('online-lobby');
+          });
+        return;
+      }
       setInitialRoomCode(code);
       setScreen('online-lobby');
       return;
     }
+
     const saved = loadRoomSession();
     if (saved?.code && saved?.playerId && saved?.token) {
       joinRoom({ code: saved.code, playerId: saved.playerId, token: saved.token })
         .then((res) => {
-          setRoomSession({ code: res.code, playerId: res.playerId, token: res.token });
-          setRoomView(res.state);
+          const me = res.state?.lobbyPlayers?.find((p) => p.id === res.playerId);
+          const sess = {
+            code: res.code,
+            playerId: res.playerId,
+            token: res.token,
+            name: me?.name || saved.name || '',
+          };
+          saveRoomSession(sess);
+          setLastRoomSession(loadLastRoomSession());
+          setRoomSession(sess);
+          applyRoomView(res.state);
           setScreen('online-lobby');
         })
         .catch(() => {
           saveRoomSession(null);
+          saveLastRoomSession(null);
+          setLastRoomSession(null);
         });
     }
-  }, []);
+  }, [applyRoomView]);
 
   // Escape closes leave modal
   useEffect(() => {
@@ -171,6 +277,8 @@ function HitLineApp() {
         setRoomSession(null);
         setRoomView(null);
         saveRoomSession(null);
+        saveLastRoomSession(null);
+        setLastRoomSession(null);
         setOnlineError(t('err_KICKED'));
       },
       onError: () => {
@@ -405,27 +513,71 @@ function HitLineApp() {
   const handleCreateRoom = async ({ name, avatar, color }) => {
     try {
       setOnlineError('');
+      savePlayerProfile({ name, color });
+      setSavedProfile(loadPlayerProfile());
       const res = await createRoom({ name, avatar, color });
-      const sess = { code: res.code, playerId: res.playerId, token: res.token };
+      const me = res.state?.lobbyPlayers?.find((p) => p.id === res.playerId);
+      const sess = { code: res.code, playerId: res.playerId, token: res.token, name: me?.name || name };
       saveRoomSession(sess);
+      setLastRoomSession(loadLastRoomSession());
       setRoomSession(sess);
-      setRoomView(res.state);
+      applyRoomView(res.state);
     } catch (err) {
       setOnlineError(formatError(err, t));
     }
   };
 
-  const handleJoinRoom = async ({ code, name, avatar, color }) => {
+  const handleJoinRoom = async ({ code, name, avatar, color, playerId, token }) => {
     try {
       setOnlineError('');
-      const res = await joinRoom({ code, name, avatar, color });
-      const sess = { code: res.code, playerId: res.playerId, token: res.token };
+      if (name) {
+        savePlayerProfile({ name, color });
+        setSavedProfile(loadPlayerProfile());
+      }
+      const cleanCode = String(code || '').toUpperCase().trim();
+      const savedMatch =
+        !playerId &&
+        !token &&
+        lastRoomSession?.code === cleanCode &&
+        (!name || !lastRoomSession.name || lastRoomSession.name.toLowerCase() === name.trim().toLowerCase())
+          ? lastRoomSession
+          : null;
+      const res = await joinRoom({
+        code: cleanCode,
+        name,
+        avatar,
+        color,
+        playerId: playerId || savedMatch?.playerId,
+        token: token || savedMatch?.token,
+      });
+      const me = res.state?.lobbyPlayers?.find((p) => p.id === res.playerId);
+      const sess = {
+        code: res.code,
+        playerId: res.playerId,
+        token: res.token,
+        name: me?.name || name || savedMatch?.name || '',
+      };
       saveRoomSession(sess);
+      setLastRoomSession(loadLastRoomSession());
       setRoomSession(sess);
-      setRoomView(res.state);
+      applyRoomView(res.state);
     } catch (err) {
+      if (playerId || token) {
+        saveLastRoomSession(null);
+        setLastRoomSession(null);
+      }
       setOnlineError(formatError(err, t));
     }
+  };
+
+  const handleRejoinLastRoom = async () => {
+    if (!lastRoomSession?.code) return;
+    await handleJoinRoom({
+      code: lastRoomSession.code,
+      playerId: lastRoomSession.playerId,
+      token: lastRoomSession.token,
+      name: lastRoomSession.name,
+    });
   };
 
   const dispatchRoomAction = async (type, extra = {}) => {
@@ -544,15 +696,18 @@ function HitLineApp() {
             onEnsurePack={ensurePackLoaded}
             roomState={roomView}
             viewerPlayerId={roomSession?.playerId}
+            lastRoomSession={lastRoomSession}
+            savedProfile={savedProfile}
             error={onlineError}
             onBack={() => setScreen('home')}
             onCreateRoom={handleCreateRoom}
             onJoinRoom={handleJoinRoom}
+            onRejoinLastRoom={handleRejoinLastRoom}
             onUpdateSettings={async (settings) => {
               if (!roomSession) return;
               try {
                 const res = await updateRoomSettings({ ...roomSession, settings });
-                setRoomView(res.state);
+                applyRoomView(res.state);
               } catch (err) {
                 setOnlineError(formatError(err, t));
               }
@@ -565,7 +720,7 @@ function HitLineApp() {
                   ...roomSession,
                   recentSongIds: loadRecentSongIds(packId),
                 });
-                setRoomView(res.state);
+                applyRoomView(res.state);
               } catch (err) {
                 setOnlineError(formatError(err, t));
               }
@@ -578,6 +733,8 @@ function HitLineApp() {
               setRoomSession(null);
               setRoomView(null);
               saveRoomSession(null);
+              saveLastRoomSession(null);
+              setLastRoomSession(null);
               setOnlineError('');
             }}
           />
@@ -586,6 +743,7 @@ function HitLineApp() {
         {activeOnlineGame && roomView.game.phase !== 'finished' && (
           <GamePlayScreen
             game={roomView.game}
+            roomCode={roomView.code}
             viewerPlayerId={roomSession.playerId}
             isHost={roomView.hostId === roomSession.playerId}
             audioMode={roomView.settings.audioMode}
@@ -603,6 +761,8 @@ function HitLineApp() {
             onReveal={() => dispatchRoomAction('reveal')}
             onHonorBonus={() => {}}
             onNextTurn={() => dispatchRoomAction('next-turn')}
+            onHostSkipTurn={() => dispatchRoomAction('host-skip-turn')}
+            onKickPlayer={(targetId) => dispatchRoomAction('kick', { targetId })}
             onAudioSync={(cmd, offsetSec) => dispatchRoomAction('audio-sync', { cmd, offsetSec })}
           />
         )}

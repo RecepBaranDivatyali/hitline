@@ -1,6 +1,7 @@
 import { evaluateArtistTitleGuess } from './fuzzy.js';
 
 export const MAX_TOKENS = 5;
+export const MAX_PLAYERS = 8;
 
 export const PACKS = [
   {
@@ -798,6 +799,171 @@ export function advanceTurn(state) {
   state.challenges = [];
   state.passedChallengers = [];
   state.challengeEndsAt = null;
+  return state;
+}
+
+export function forceSkipTurn(state) {
+  if (state.phase === 'revealed') {
+    return advanceTurn(state);
+  }
+  if (state.phase !== 'listening' && state.phase !== 'challenging') {
+    throw new EngineError('INVALID_PHASE', 'Cannot skip turn right now.');
+  }
+
+  // Refund any opponent challenge tokens spent on this aborted turn
+  for (const ch of state.challenges) {
+    const opp = state.players.find((p) => p.id === ch.playerId);
+    if (opp) addTokens(opp, 1);
+  }
+
+  if (state.currentCard) {
+    state.discardPile.push(state.currentCard);
+  }
+
+  const nextCard = drawNextCard(state);
+  if (!nextCard) {
+    finishMatch(state);
+    return state;
+  }
+
+  state.currentCard = nextCard;
+  state.activePlayerIndex = (state.activePlayerIndex + 1) % state.players.length;
+  state.turnNumber += 1;
+  state.phase = 'listening';
+  state.activePlacement = null;
+  state.challenges = [];
+  state.passedChallengers = [];
+  state.challengeEndsAt = null;
+  return state;
+}
+
+export function addPlayerMidMatch(state, player, startingTokens = 2) {
+  if (state.phase === 'finished') {
+    throw new EngineError('INVALID_PHASE', 'Match already finished.');
+  }
+  if (state.players.length >= MAX_PLAYERS) {
+    throw new EngineError('ROOM_FULL', 'Room is full (max 8 players).');
+  }
+
+  const existingCounts = state.players.map((p) => p.timeline.length).filter((n) => n > 0);
+  const minExisting = existingCounts.length > 0 ? Math.min(...existingCounts) : 1;
+  const maxAllowed = Math.max(1, (state.targetCards || 10) - 1);
+  const targetStartCards = Math.max(1, Math.min(minExisting, maxAllowed));
+
+  let timeline = [];
+  for (let i = 0; i < targetStartCards; i += 1) {
+    const card = drawNextCard(state);
+    if (!card) break;
+    timeline = insertCardSorted(timeline, card);
+  }
+  if (timeline.length === 0) {
+    throw new EngineError('EMPTY_DECK', 'Not enough cards left in the deck to join.');
+  }
+
+  const isClassic = state.ruleset === 'classic';
+  const newPlayer = {
+    id: player.id || `p-${state.players.length + 1}`,
+    name: String(player.name || `Player ${state.players.length + 1}`).trim(),
+    avatar: player.avatar || 'vinyl',
+    color: player.color || '#ec4899',
+    timeline,
+    tokens: isClassic ? Math.min(MAX_TOKENS, Math.max(0, startingTokens)) : 0,
+    correctCount: 0,
+    stealCount: 0,
+    wrongCount: 0,
+    bonusCount: 0,
+    isHost: Boolean(player.isHost),
+  };
+
+  state.players.push(newPlayer);
+
+  // Do not stall an already-open challenge phase waiting on a late joiner
+  if (state.phase === 'challenging' && !state.passedChallengers.includes(newPlayer.id)) {
+    state.passedChallengers.push(newPlayer.id);
+  }
+
+  return state;
+}
+
+export function removePlayerMidMatch(state, targetId) {
+  const removedIdx = state.players.findIndex((p) => p.id === targetId);
+  if (removedIdx === -1) return state;
+
+  const oldActiveIdx = state.activePlayerIndex;
+  const [removed] = state.players.splice(removedIdx, 1);
+
+  if (removed?.timeline?.length) {
+    state.discardPile.push(...removed.timeline);
+  }
+
+  const removedActiveChallenges = state.challenges.filter((c) => c.playerId !== targetId);
+  const wasActive = removedIdx === oldActiveIdx;
+
+  if (wasActive && (state.phase === 'listening' || state.phase === 'challenging')) {
+    for (const ch of removedActiveChallenges) {
+      const opp = state.players.find((p) => p.id === ch.playerId);
+      if (opp) addTokens(opp, 1);
+    }
+  }
+
+  state.challenges = removedActiveChallenges;
+  state.passedChallengers = state.passedChallengers.filter((id) => id !== targetId);
+  if (state.winnerId === targetId) {
+    state.winnerId = null;
+  }
+
+  if (state.players.length === 0) {
+    state.phase = 'finished';
+    state.activePlayerIndex = 0;
+    state.challengeEndsAt = null;
+    return state;
+  }
+
+  if (state.players.length < 2 && state.mode !== 'solo' && state.mode !== 'daily') {
+    state.activePlayerIndex = 0;
+    finishMatch(state);
+    return state;
+  }
+
+  if (wasActive) {
+    if (state.phase === 'finished') {
+      state.activePlayerIndex = 0;
+      return state;
+    }
+    if (state.phase === 'revealed' && state.winnerId && state.players.some((p) => p.id === state.winnerId)) {
+      state.activePlayerIndex = 0;
+      state.phase = 'finished';
+      state.challengeEndsAt = null;
+      return state;
+    }
+    if (state.phase !== 'revealed' && state.currentCard) {
+      state.discardPile.push(state.currentCard);
+    }
+    const nextCard = drawNextCard(state);
+    if (!nextCard) {
+      state.activePlayerIndex = 0;
+      finishMatch(state);
+      return state;
+    }
+    state.currentCard = nextCard;
+    state.activePlayerIndex = removedIdx % state.players.length;
+    state.turnNumber += 1;
+    state.phase = 'listening';
+    state.activePlacement = null;
+    state.challenges = [];
+    state.passedChallengers = [];
+    state.challengeEndsAt = null;
+    return state;
+  }
+
+  if (removedIdx < oldActiveIdx) {
+    state.activePlayerIndex = Math.max(0, oldActiveIdx - 1);
+  }
+
+  if (state.phase === 'challenging' && allChallengersResolved(state)) {
+    return revealTurn(state);
+  }
+
   return state;
 }
 
